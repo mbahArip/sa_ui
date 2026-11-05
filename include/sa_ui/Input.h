@@ -10,8 +10,13 @@
 #include "CTxdStore.h"
 #include <vector>
 #include <string>
+#include <algorithm>
+#include <windows.h>
+#include <xinput.h>
 #include "Renderer.h"
 #include "Theme.h"
+
+#pragma comment(lib, "xinput9_1_0.lib")
 
 namespace sa_ui {
 
@@ -54,6 +59,21 @@ public:
     static inline bool navCancel = false;
     static inline bool navTabPrev = false;
     static inline bool navTabNext = false;
+
+    // Direct Gamepad edge-trigger button access
+    static inline bool padCross = false;
+    static inline bool padCircle = false;
+    static inline bool padTriangle = false;
+    static inline bool padSquare = false;
+    static inline bool padL1 = false;
+    static inline bool padR1 = false;
+    static inline bool padL2 = false;
+    static inline bool padR2 = false;
+    static inline bool padUp = false;
+    static inline bool padDown = false;
+    static inline bool padLeft = false;
+    static inline bool padRight = false;
+    static inline CControllerState padState{};
 
     static inline bool uiCaptured = false;
     static inline bool isCursorVisible = true;
@@ -219,43 +239,84 @@ public:
         keyDown      = CheckKeyJustDown(VK_DOWN);
         keyShift     = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
-        // Controller / Gamepad navigation state polling (CPad 0)
+        // Controller / Gamepad navigation state polling (CPad 0 with direct XInput fallback)
         CPad* pad = CPad::GetPad(0);
-        bool padUp = false, padDown = false, padLeft = false, padRight = false;
-        bool padCross = false, padCircle = false, padTriangle = false, padL1 = false, padR1 = false;
+        padUp = false; padDown = false; padLeft = false; padRight = false;
+        padCross = false; padCircle = false; padTriangle = false; padSquare = false;
+        padL1 = false; padR1 = false; padL2 = false; padR2 = false;
 
         if (pad) {
-            bool currUp = (pad->NewState.DPadUp != 0 || pad->NewState.LeftStickY < -64);
-            bool prevUp = (s_lastPadState.DPadUp != 0 || s_lastPadState.LeftStickY < -64);
-            padUp = currUp && !prevUp;
-
-            bool currDown = (pad->NewState.DPadDown != 0 || pad->NewState.LeftStickY > 64);
-            bool prevDown = (s_lastPadState.DPadDown != 0 || s_lastPadState.LeftStickY > 64);
-            padDown = currDown && !prevDown;
-
-            bool currLeft = (pad->NewState.DPadLeft != 0 || pad->NewState.LeftStickX < -64);
-            bool prevLeft = (s_lastPadState.DPadLeft != 0 || s_lastPadState.LeftStickX < -64);
-            padLeft = currLeft && !prevLeft;
-
-            bool currRight = (pad->NewState.DPadRight != 0 || pad->NewState.LeftStickX > 64);
-            bool prevRight = (s_lastPadState.DPadRight != 0 || s_lastPadState.LeftStickX > 64);
-            padRight = currRight && !prevRight;
-
-            padCross = (pad->NewState.ButtonCross != 0 && s_lastPadState.ButtonCross == 0);
-            padCircle = (pad->NewState.ButtonCircle != 0 && s_lastPadState.ButtonCircle == 0);
-            padTriangle = (pad->NewState.ButtonTriangle != 0 && s_lastPadState.ButtonTriangle == 0);
-            padL1 = (pad->NewState.LeftShoulder1 != 0 && s_lastPadState.LeftShoulder1 == 0);
-            padR1 = (pad->NewState.RightShoulder1 != 0 && s_lastPadState.RightShoulder1 == 0);
-
-            s_lastPadState = pad->NewState;
+            padState = pad->NewState;
         }
+
+        // If CPad has no active inputs (e.g. vanilla GTA SA in Mouse+Keys mode without GInput),
+        // query Windows XInput directly so any modern gamepad functions seamlessly
+        XINPUT_STATE xstate{};
+        if (XInputGetState(0, &xstate) == ERROR_SUCCESS) {
+            bool xiActive = (xstate.Gamepad.wButtons != 0) ||
+                            (xstate.Gamepad.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) ||
+                            (xstate.Gamepad.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) ||
+                            (abs(xstate.Gamepad.sThumbLX) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE) ||
+                            (abs(xstate.Gamepad.sThumbLY) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+
+            if (xiActive) {
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP)        padState.DPadUp = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN)      padState.DPadDown = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)      padState.DPadLeft = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)     padState.DPadRight = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_A)              padState.ButtonCross = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_B)              padState.ButtonCircle = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_X)              padState.ButtonSquare = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_Y)              padState.ButtonTriangle = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER)  padState.LeftShoulder1 = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) padState.RightShoulder1 = 1;
+                if (xstate.Gamepad.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD)  padState.LeftShoulder2 = 255;
+                if (xstate.Gamepad.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) padState.RightShoulder2 = 255;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_START)          padState.Start = 1;
+                if (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_BACK)           padState.Select = 1;
+
+                if (abs(xstate.Gamepad.sThumbLX) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE) {
+                    padState.LeftStickX = static_cast<short>(xstate.Gamepad.sThumbLX / 256);
+                }
+                if (abs(xstate.Gamepad.sThumbLY) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE) {
+                    padState.LeftStickY = static_cast<short>(-xstate.Gamepad.sThumbLY / 256);
+                }
+            }
+        }
+
+        bool currUp = (padState.DPadUp != 0 || padState.LeftStickY < -64);
+        bool prevUp = (s_lastPadState.DPadUp != 0 || s_lastPadState.LeftStickY < -64);
+        padUp = currUp && !prevUp;
+
+        bool currDown = (padState.DPadDown != 0 || padState.LeftStickY > 64);
+        bool prevDown = (s_lastPadState.DPadDown != 0 || s_lastPadState.LeftStickY > 64);
+        padDown = currDown && !prevDown;
+
+        bool currLeft = (padState.DPadLeft != 0 || padState.LeftStickX < -64);
+        bool prevLeft = (s_lastPadState.DPadLeft != 0 || s_lastPadState.LeftStickX < -64);
+        padLeft = currLeft && !prevLeft;
+
+        bool currRight = (padState.DPadRight != 0 || padState.LeftStickX > 64);
+        bool prevRight = (s_lastPadState.DPadRight != 0 || s_lastPadState.LeftStickX > 64);
+        padRight = currRight && !prevRight;
+
+        padCross    = (padState.ButtonCross != 0 && s_lastPadState.ButtonCross == 0);
+        padCircle   = (padState.ButtonCircle != 0 && s_lastPadState.ButtonCircle == 0);
+        padTriangle = (padState.ButtonTriangle != 0 && s_lastPadState.ButtonTriangle == 0);
+        padSquare   = (padState.ButtonSquare != 0 && s_lastPadState.ButtonSquare == 0);
+        padL1       = (padState.LeftShoulder1 != 0 && s_lastPadState.LeftShoulder1 == 0);
+        padR1       = (padState.RightShoulder1 != 0 && s_lastPadState.RightShoulder1 == 0);
+        padL2       = (padState.LeftShoulder2 != 0 && s_lastPadState.LeftShoulder2 == 0);
+        padR2       = (padState.RightShoulder2 != 0 && s_lastPadState.RightShoulder2 == 0);
+
+        s_lastPadState = padState;
 
         navUp = keyUp || padUp;
         navDown = keyDown || padDown;
         navLeft = keyLeft || padLeft;
         navRight = keyRight || padRight;
-        navConfirm = keyEnter || padCross || padCircle;
-        navCancel = keyEscape || padTriangle;
+        navConfirm = keyEnter || padCross;
+        navCancel = keyEscape || padCircle;
         navTabPrev = padL1;
         navTabNext = padR1;
 
@@ -283,8 +344,10 @@ public:
                 pad->bDisablePlayerJump = true;
                 pad->bDisablePlayerDuck = true;
                 pad->bDisablePlayerFireWeapon = true;
-                pad->DisablePlayerControls = 1;
-                pad->Clear(false, true); // Keep DisablePlayerControls=1 while clearing buffered hardware inputs
+                // Zero out pad->NewState so player ped does not act on UI button presses,
+                // while leaving DisablePlayerControls at 0 so CPad::UpdatePads keeps polling hardware
+                memset(&pad->NewState, 0, sizeof(pad->NewState));
+                memset(&pad->PCTempJoyState, 0, sizeof(pad->PCTempJoyState));
             }
 
             // Zero out mouse controller states
@@ -324,18 +387,27 @@ public:
                 pad->bDisablePlayerJump = false;
                 pad->bDisablePlayerDuck = false;
                 pad->bDisablePlayerFireWeapon = false;
-                pad->Clear(true, true); // Resets DisablePlayerControls back to 0
+                pad->DisablePlayerControls = 0;
             }
             s_wasPadDisabled = false;
         }
     }
 
-    static void PostFrame() {
+    static void PostFrame(bool uiOpen = false) {
         textQueue.clear();
         mouseWheel = 0;
         hotId = 0;
         navList.clear();
         keyEscape = false;
+
+        // Clear buffered gamepad inputs at frame end so game engine does not act on UI button presses
+        if (uiOpen) {
+            CPad* pad = CPad::GetPad(0);
+            if (pad) {
+                memset(&pad->NewState, 0, sizeof(pad->NewState));
+                memset(&pad->PCTempJoyState, 0, sizeof(pad->PCTempJoyState));
+            }
+        }
     }
 
     static bool IsHovered(CRect rect) {

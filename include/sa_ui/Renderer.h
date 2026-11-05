@@ -19,6 +19,107 @@ private:
     static inline std::vector<RECT> m_clipStack;
     static constexpr float kPi = 3.14159265358979323846f;
 
+    // -------------------------------------------------------------
+    // Analytical SDF drop shadow (ps_2_0)
+    // -------------------------------------------------------------
+    // One screen-space quad, rounded-rect distance evaluated per pixel.
+    // Replaces the 8-pass TRISTRIP ribbon stack: 4 vertices instead of ~464,
+    // no per-call heap allocation, and a solid core (dist <= spread) so the
+    // shadow can never detach from the box border.
+    struct ShadowVertex {
+        float x, y, z, rhw;
+        float u, v;
+    };
+
+    static constexpr DWORD kShadowFvf = D3DFVF_XYZRHW | D3DFVF_TEX1;
+
+    // Source (fxc /T ps_2_0 /E main). Bytecode is embedded so the runtime needs
+    // neither d3dcompiler nor a shader file.
+    //
+    //   c0 : boxCenter.xy, halfSize.xy
+    //   c1 : radius, spread, blur, maxAlpha
+    //   c2 : shadowColor.rgb, 1.0
+    //
+    //   float2 p    = abs(pixelPos - c0.xy) - (c0.zw - c1.x);
+    //   float  dist = length(max(p, 0.0)) + min(max(p.x, p.y), 0.0) - c1.x;
+    //   float  t    = saturate((dist - c1.y) / c1.z);
+    //   return float4(c2.rgb, c1.w * (1.0 - t) * (1.0 - t));
+    //
+    // (1.0 - t)^2, not 1.0 - t^2: alpha starts falling on the very first pixel
+    // outside the box and reaches zero with a flat tangent at spread + blur.
+    // The old 1.0 - t^2 kept a flat plateau and then dropped with slope -2,
+    // which is what read as a hard band around the card.
+    alignas(4) static inline const BYTE kShadowShaderCode[] = {
+        0, 2, 255, 255, 254, 255, 42, 0, 67, 84, 65, 66,
+        28, 0, 0, 0, 121, 0, 0, 0, 0, 2, 255, 255,
+        3, 0, 0, 0, 28, 0, 0, 0, 0, 1, 0, 0,
+        114, 0, 0, 0, 88, 0, 0, 0, 2, 0, 0, 0,
+        1, 0, 2, 0, 92, 0, 0, 0, 0, 0, 0, 0,
+        108, 0, 0, 0, 2, 0, 1, 0, 1, 0, 6, 0,
+        92, 0, 0, 0, 0, 0, 0, 0, 111, 0, 0, 0,
+        2, 0, 2, 0, 1, 0, 10, 0, 92, 0, 0, 0,
+        0, 0, 0, 0, 99, 48, 0, 171, 1, 0, 3, 0,
+        1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+        99, 49, 0, 99, 50, 0, 112, 115, 95, 50, 95, 48,
+        0, 77, 105, 99, 114, 111, 115, 111, 102, 116, 32, 40,
+        82, 41, 32, 72, 76, 83, 76, 32, 83, 104, 97, 100,
+        101, 114, 32, 67, 111, 109, 112, 105, 108, 101, 114, 32,
+        49, 48, 46, 49, 0, 171, 171, 171, 81, 0, 0, 5,
+        3, 0, 15, 160, 0, 0, 0, 0, 0, 0, 128, 63,
+        0, 0, 0, 0, 0, 0, 0, 0, 31, 0, 0, 2,
+        0, 0, 0, 128, 0, 0, 3, 176, 2, 0, 0, 3,
+        0, 0, 3, 128, 0, 0, 228, 176, 0, 0, 228, 161,
+        35, 0, 0, 2, 0, 0, 3, 128, 0, 0, 228, 128,
+        1, 0, 0, 2, 1, 0, 8, 128, 1, 0, 0, 160,
+        2, 0, 0, 3, 1, 0, 1, 128, 1, 0, 255, 129,
+        0, 0, 170, 160, 2, 0, 0, 3, 1, 0, 2, 128,
+        1, 0, 255, 129, 0, 0, 255, 160, 2, 0, 0, 3,
+        0, 0, 3, 128, 0, 0, 228, 128, 1, 0, 228, 129,
+        11, 0, 0, 3, 1, 0, 3, 128, 0, 0, 228, 128,
+        3, 0, 0, 160, 11, 0, 0, 3, 1, 0, 4, 128,
+        0, 0, 0, 128, 0, 0, 85, 128, 10, 0, 0, 3,
+        0, 0, 1, 128, 1, 0, 170, 128, 3, 0, 0, 160,
+        90, 0, 0, 4, 0, 0, 2, 128, 1, 0, 228, 128,
+        1, 0, 228, 128, 3, 0, 0, 160, 7, 0, 0, 2,
+        0, 0, 2, 128, 0, 0, 85, 128, 6, 0, 0, 2,
+        0, 0, 2, 128, 0, 0, 85, 128, 2, 0, 0, 3,
+        0, 0, 1, 128, 0, 0, 0, 128, 0, 0, 85, 128,
+        2, 0, 0, 3, 0, 0, 1, 128, 0, 0, 0, 128,
+        1, 0, 0, 161, 2, 0, 0, 3, 0, 0, 1, 128,
+        0, 0, 0, 128, 1, 0, 85, 161, 6, 0, 0, 2,
+        0, 0, 2, 128, 1, 0, 170, 160, 5, 0, 0, 3,
+        0, 0, 17, 128, 0, 0, 85, 128, 0, 0, 0, 128,
+        2, 0, 0, 3, 0, 0, 1, 128, 0, 0, 0, 129,
+        3, 0, 85, 160, 5, 0, 0, 3, 0, 0, 1, 128,
+        0, 0, 0, 128, 0, 0, 0, 128, 5, 0, 0, 3,
+        0, 0, 8, 128, 0, 0, 0, 128, 1, 0, 255, 160,
+        1, 0, 0, 2, 0, 0, 7, 128, 2, 0, 228, 160,
+        1, 0, 0, 2, 0, 8, 15, 128, 0, 0, 228, 128,
+        255, 255, 0, 0
+    };
+
+    static inline IDirect3DPixelShader9* m_shadowShader = nullptr;
+    static inline bool m_shadowShaderUnavailable = false;
+
+    static void ReleaseShadowShader() {
+        if (m_shadowShader) {
+            m_shadowShader->Release();
+            m_shadowShader = nullptr;
+        }
+        m_shadowShaderUnavailable = false;
+    }
+
+    // Lazy per-device creation; retried after a device reset.
+    static IDirect3DPixelShader9* GetShadowShader(IDirect3DDevice9* dev) {
+        if (m_shadowShader) return m_shadowShader;
+        if (m_shadowShaderUnavailable || !dev) return nullptr;
+        if (FAILED(dev->CreatePixelShader(reinterpret_cast<const DWORD*>(kShadowShaderCode), &m_shadowShader))) {
+            m_shadowShader = nullptr;
+            m_shadowShaderUnavailable = true;
+        }
+        return m_shadowShader;
+    }
+
     static void SetVertex(RwIm2DVertex& v, float x, float y, const CRGBA& col) {
         RwIm2DVertexSetScreenX(&v, x);
         RwIm2DVertexSetScreenY(&v, y);
@@ -41,9 +142,19 @@ private:
     }
 
 public:
-    static void Init() {}
-    static void Shutdown() {}
-    static void OnDeviceLost() {}
+    static void Init() {
+        static bool s_hooked = false;
+        if (s_hooked) return;
+        s_hooked = true;
+
+        // Shaders live in D3DPOOL_DEFAULT: drop them with the device, recreate lazily.
+        plugin::Events::d3dLostEvent += [] { ReleaseShadowShader(); };
+        plugin::Events::shutdownRwEvent += [] { ReleaseShadowShader(); };
+    }
+
+    static void Shutdown() { ReleaseShadowShader(); }
+
+    static void OnDeviceLost() { ReleaseShadowShader(); }
 
     static void DrawRect(CRect rect, CRGBA col) {
         CSprite2d::DrawRect(rect, col);
@@ -159,74 +270,73 @@ public:
         RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, verts.data(), static_cast<int32_t>(verts.size()));
     }
 
-    // Procedural Multi-Band Gaussian Feathered Drop Shadow (100% native RenderWare 2D, zero artifacts)
+    // Analytical SDF drop shadow: single quad, one pixel-shader pass.
+    // `spread` is the solid halo width (dist <= spread is fully opaque) and is
+    // clamped to 1px so the shadow never reads as a hard band around the box;
+    // `blur` is the quadratic feather band after it.
     static void DrawShadow(CRect rect, float radius, float spread = 0.0f, CRGBA shadowCol = {0, 0, 0, 160}, float blur = 20.0f) {
+        const float w = rect.right - rect.left;
+        const float h = rect.bottom - rect.top;
+        if (w <= 0.0f || h <= 0.0f || shadowCol.a == 0) return;
+
+        // Legacy callers pass 2..16px here; anything past 1px is a visible ledge.
+        spread = (std::min)((std::max)(spread, 0.0f), 1.0f);
+        blur = (std::max)(blur, 0.001f);
+
+        // Downward offset for depth: 1px keeps the shadow attached to the border.
+        const float offsetY = 1.0f;
+        const CRect baseRc(rect.left, rect.top + offsetY, rect.right, rect.bottom + offsetY);
+
+        const float halfW = w * 0.5f;
+        const float halfH = h * 0.5f;
+        const float r = (std::min)({ radius, halfW, halfH });
+
         PrepareRenderState();
 
-        const int kPasses = 8;
-        const int kSegments = 6;
-        float w = rect.right - rect.left;
-        float h = rect.bottom - rect.top;
-        radius = (std::min)({radius, w * 0.5f, h * 0.5f});
-
-        // Downward offset for depth
-        float offsetY = 4.0f;
-        CRect baseRc(rect.left, rect.top + offsetY, rect.right, rect.bottom + offsetY);
-
-        for (int pass = 0; pass < kPasses; ++pass) {
-            float t0 = static_cast<float>(pass) / static_cast<float>(kPasses);
-            float t1 = static_cast<float>(pass + 1) / static_cast<float>(kPasses);
-
-            // Smooth cubic / quadratic gaussian decay
-            float a0 = shadowCol.a * (1.0f - t0 * t0);
-            float a1 = shadowCol.a * (1.0f - t1 * t1);
-            if (pass == 0) a0 *= 0.85f;
-
-            CRGBA col0{ shadowCol.r, shadowCol.g, shadowCol.b, static_cast<unsigned char>(a0) };
-            CRGBA col1{ shadowCol.r, shadowCol.g, shadowCol.b, static_cast<unsigned char>(a1) };
-
-            float d0 = spread + t0 * blur;
-            float d1 = spread + t1 * blur;
-
-            float r0 = radius + d0;
-            float r1 = radius + d1;
-
-            CRect rc0(baseRc.left - d0, baseRc.top - d0, baseRc.right + d0, baseRc.bottom + d0);
-            CRect rc1(baseRc.left - d1, baseRc.top - d1, baseRc.right + d1, baseRc.bottom + d1);
-
-            std::vector<RwIm2DVertex> verts;
-            verts.reserve((kSegments * 4 + 5) * 2);
-
-            auto AddRibbonArc = [&](float cx, float cy, float startAngle, float endAngle) {
-                float step = (endAngle - startAngle) / static_cast<float>(kSegments);
-                for (int i = 0; i <= kSegments; ++i) {
-                    float a = startAngle + step * i;
-                    float cosA = std::cos(a);
-                    float sinA = std::sin(a);
-
-                    RwIm2DVertex vInner, vOuter;
-                    SetVertex(vInner, cx + cosA * r0, cy + sinA * r0, col0);
-                    SetVertex(vOuter, cx + cosA * r1, cy + sinA * r1, col1);
-
-                    verts.push_back(vInner);
-                    verts.push_back(vOuter);
-                }
-            };
-
-            // 1. Top-Right Corner (-PI/2 -> 0)
-            AddRibbonArc(baseRc.right - radius, baseRc.top + radius, -kPi * 0.5f, 0.0f);
-            // 2. Bottom-Right Corner (0 -> PI/2)
-            AddRibbonArc(baseRc.right - radius, baseRc.bottom - radius, 0.0f, kPi * 0.5f);
-            // 3. Bottom-Left Corner (PI/2 -> PI)
-            AddRibbonArc(baseRc.left + radius, baseRc.bottom - radius, kPi * 0.5f, kPi);
-            // 4. Top-Left Corner (PI -> 3PI/2)
-            AddRibbonArc(baseRc.left + radius, baseRc.top + radius, kPi, kPi * 1.5f);
-
-            verts.push_back(verts[0]);
-            verts.push_back(verts[1]);
-
-            RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, verts.data(), static_cast<int32_t>(verts.size()));
+        IDirect3DDevice9* dev = reinterpret_cast<IDirect3DDevice9*>(GetD3DDevice());
+        IDirect3DPixelShader9* shader = GetShadowShader(dev);
+        if (!shader) {
+            // ps_2_0 unavailable: still fill the solid core so the border never floats.
+            DrawRoundedRect(CRect(baseRc.left - spread, baseRc.top - spread,
+                                  baseRc.right + spread, baseRc.bottom + spread),
+                            shadowCol, r + spread);
+            return;
         }
+
+        // Quad covers the solid core plus the whole feather band.
+        const float pad = spread + blur + 1.0f;
+        const float left = baseRc.left - pad;
+        const float top = baseRc.top - pad;
+        const float right = baseRc.right + pad;
+        const float bottom = baseRc.bottom + pad;
+
+        const float z = RwIm2DGetNearScreenZ();
+        const float rhw = 1.0f / (z > 0.0f ? z : 1.0f);
+
+        // XYZRHW + TEX1: the position doubles as the pixel coordinate for the SDF.
+        const ShadowVertex verts[4] = {
+            { left,  top,    z, rhw, left,  top    },
+            { right, top,    z, rhw, right, top    },
+            { left,  bottom, z, rhw, left,  bottom },
+            { right, bottom, z, rhw, right, bottom },
+        };
+
+        const float constants[12] = {
+            baseRc.left + halfW, baseRc.top + halfH, halfW, halfH,
+            r, spread, blur, shadowCol.a / 255.0f,
+            shadowCol.r / 255.0f, shadowCol.g / 255.0f, shadowCol.b / 255.0f, 1.0f,
+        };
+
+        // RwD3D9* helpers keep RenderWare's state cache in sync, so the following
+        // RwIm2D draws are unaffected.
+        RwD3D9SetVertexShader(nullptr);
+        RwD3D9SetFVF(kShadowFvf);
+        RwD3D9SetPixelShader(shader);
+        RwD3D9SetPixelShaderConstant(0, constants, 3);
+        RwD3D9DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(ShadowVertex));
+
+        // Back to fixed-function 2D.
+        RwD3D9SetPixelShader(nullptr);
     }
 
     static void DrawBackdropOverlay(CRect screenRect, CRGBA tintCol = {6, 8, 12, 50}) {
@@ -278,6 +388,77 @@ public:
             verts.push_back(v);
         }
         RwIm2DRenderPrimitive(rwPRIMTYPETRIFAN, verts.data(), static_cast<int32_t>(verts.size()));
+    }
+
+    static void DrawRectGradientV(CRect rect, CRGBA topCol, CRGBA botCol) {
+        PrepareRenderState();
+        RwIm2DVertex v[4];
+        SetVertex(v[0], rect.left, rect.top, topCol);
+        SetVertex(v[1], rect.right, rect.top, topCol);
+        SetVertex(v[2], rect.left, rect.bottom, botCol);
+        SetVertex(v[3], rect.right, rect.bottom, botCol);
+        RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, v, 4);
+    }
+
+    enum class ChevronDir {
+        Up,
+        Down,
+        Left,
+        Right
+    };
+
+    static void DrawChevron(CVector2D center, float size, ChevronDir dir, CRGBA col, float thickness = 1.3f) {
+        PrepareRenderState();
+        float w = size * 0.45f;
+        float h = size * 0.50f;
+        float t = thickness;
+
+        CVector2D ptTip(0, 0), ptArm1(0, 0), ptArm2(0, 0);
+        CVector2D inTip(0, 0), inArm1(0, 0), inArm2(0, 0);
+
+        switch (dir) {
+        case ChevronDir::Left:
+            ptTip  = { center.x - w, center.y };
+            ptArm1 = { center.x + w * 0.6f, center.y - h };
+            ptArm2 = { center.x + w * 0.6f, center.y + h };
+            inTip  = { center.x - w + t * 1.6f, center.y };
+            inArm1 = { center.x + w * 0.6f, center.y - h + t * 1.4f };
+            inArm2 = { center.x + w * 0.6f, center.y + h - t * 1.4f };
+            break;
+        case ChevronDir::Right:
+            ptTip  = { center.x + w, center.y };
+            ptArm1 = { center.x - w * 0.6f, center.y - h };
+            ptArm2 = { center.x - w * 0.6f, center.y + h };
+            inTip  = { center.x + w - t * 1.6f, center.y };
+            inArm1 = { center.x - w * 0.6f, center.y - h + t * 1.4f };
+            inArm2 = { center.x - w * 0.6f, center.y + h - t * 1.4f };
+            break;
+        case ChevronDir::Up:
+            ptTip  = { center.x, center.y - h };
+            ptArm1 = { center.x - w, center.y + h * 0.6f };
+            ptArm2 = { center.x + w, center.y + h * 0.6f };
+            inTip  = { center.x, center.y - h + t * 1.6f };
+            inArm1 = { center.x - w + t * 1.4f, center.y + h * 0.6f };
+            inArm2 = { center.x + w - t * 1.4f, center.y + h * 0.6f };
+            break;
+        case ChevronDir::Down:
+            ptTip  = { center.x, center.y + h };
+            ptArm1 = { center.x - w, center.y - h * 0.6f };
+            ptArm2 = { center.x + w, center.y - h * 0.6f };
+            inTip  = { center.x, center.y + h - t * 1.6f };
+            inArm1 = { center.x - w + t * 1.4f, center.y - h * 0.6f };
+            inArm2 = { center.x + w - t * 1.4f, center.y - h * 0.6f };
+            break;
+        }
+
+        RwIm2DVertex v[6];
+        SetVertex(v[0], ptArm1.x, ptArm1.y, col);
+        SetVertex(v[1], inArm1.x, inArm1.y, col);
+        SetVertex(v[2], ptTip.x,  ptTip.y,  col);
+        SetVertex(v[3], inTip.x,  inTip.y,  col);
+        SetVertex(v[4], ptArm2.x, ptArm2.y, col);
+        SetVertex(v[5], inArm2.x, inArm2.y, col);
+        RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, v, 6);
     }
 
     static void PushClipRect(CRect rect) {

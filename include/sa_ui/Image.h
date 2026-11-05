@@ -46,7 +46,7 @@ public:
     }
 };
 
-inline void Image(const std::string& imageId, CRect rect, CRGBA tint = {255, 255, 255, 255}, ImageFit fit = ImageFit::Stretch) {
+inline void DrawImage(const std::string& imageId, CRect rect, CRGBA tint = {255, 255, 255, 255}, ImageFit fit = ImageFit::Stretch) {
     RwTexture* texture = ImageManager::Get(imageId);
     if (!texture || !texture->raster) return;
 

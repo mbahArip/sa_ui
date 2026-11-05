@@ -1,11 +1,16 @@
 #pragma once
 
 #include "Theme.h"
+#include "Token.h"
+#include "LayoutContext.h"
+#include "Style.h"
 #include "Font.h"
 #include "Renderer.h"
 #include "Input.h"
 #include "Image.h"
+#include "Primitives.h"
 #include "Components.h"
+#include "Widgets.h"
 #include "Layout.h"
 #include "Toast.h"
 #include "CTimer.h"
@@ -18,6 +23,7 @@ inline float s_originalTimeScale = 1.0f;
 
 inline void Init(const Theme& theme = Theme::ZincDark()) {
     SetTheme(theme);
+    Renderer::Init();
     FontManager::Init();
     Input::Init();
 }
@@ -64,7 +70,7 @@ inline void EndFrame(bool uiOpen) {
         Input::DrawCursor(GetTheme());
     }
     Toast::Render();
-    Input::PostFrame();
+    Input::PostFrame(uiOpen);
 }
 
 inline void Shutdown() {

@@ -61,6 +61,50 @@ public:
         });
     }
 
+    class Builder {
+    private:
+        ToastProps m_props;
+        bool m_shown{false};
+
+    public:
+        explicit Builder(const char* title) {
+            m_props.title = title ? title : "";
+        }
+
+        Builder& description(const char* desc) {
+            m_props.description = desc ? desc : "";
+            return *this;
+        }
+
+        Builder& variant(ToastVariant v) {
+            m_props.variant = v;
+            return *this;
+        }
+
+        Builder& duration(unsigned int ms) {
+            m_props.durationMs = ms;
+            return *this;
+        }
+
+        void show() {
+            if (!m_shown) {
+                m_shown = true;
+                Toast::Show(m_props);
+            }
+        }
+
+        ~Builder() {
+            if (!m_shown) {
+                m_shown = true;
+                Toast::Show(m_props);
+            }
+        }
+    };
+
+    static Builder Make(const char* title = "") {
+        return Builder(title);
+    }
+
     static void Render() {
         if (s_toasts.empty()) return;
 

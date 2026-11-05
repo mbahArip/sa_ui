@@ -14,6 +14,11 @@
 
 namespace sa_ui {
 
+// Legacy CRect-first API. Deprecated for callers; the drawing core is still used
+// internally by Widgets.h, so warning suppression stays local to this header.
+#pragma warning(push)
+#pragma warning(disable: 4996)
+
 enum class ButtonVariant {
     Default,
     Primary,
@@ -133,6 +138,7 @@ inline CRect ResolveCardRect(CardPosition pos, float width, float height, float 
     return CRect(left, top, left + width, top + height);
 }
 
+[[deprecated("Use ui::Card::Make(w, h).title(...).banner(...).children(...) instead")]]
 inline void BeginCard(CRect rect, const char* title = nullptr, const char* description = nullptr, const CardBannerProps& banner = {}) {
     const Theme& t = GetTheme();
     // Drop shadow
@@ -178,6 +184,7 @@ inline void BeginCard(CRect rect, const char* title = nullptr, const char* descr
 // -------------------------------------------------------------
 // 2. BUTTON
 // -------------------------------------------------------------
+[[deprecated("Use ui::Button::Make(label).variant(v).size(s).disabled(d).loading(l) instead")]]
 inline bool Button(const char* label, CRect rect, ButtonVariant variant = ButtonVariant::Default, ButtonSize size = ButtonSize::Md, bool disabled = false, bool loading = false) {
     const Theme& t = GetTheme();
     unsigned int id = HashId(label);
@@ -263,6 +270,7 @@ inline bool Button(const char* label, CRect rect, ButtonVariant variant = Button
 // -------------------------------------------------------------
 // 3. INPUT (Single-Line Text Box)
 // -------------------------------------------------------------
+[[deprecated("Use ui::Input::Make(label, buffer, size).placeholder(...).numeric(...) instead")]]
 inline bool InputText(const char* label, char* buffer, size_t bufferSize, CRect rect, const char* placeholder = "") {
     const Theme& t = GetTheme();
     unsigned int id = HashId(label);
@@ -336,6 +344,7 @@ inline bool InputText(const char* label, char* buffer, size_t bufferSize, CRect 
 // -------------------------------------------------------------
 // 4. CHECKBOX
 // -------------------------------------------------------------
+[[deprecated("Use ui::Checkbox::Make(label, &value) instead")]]
 inline bool Checkbox(const char* label, bool* value, CVector2D pos) {
     const Theme& t = GetTheme();
     unsigned int id = HashId(label);
@@ -381,6 +390,7 @@ inline bool Checkbox(const char* label, bool* value, CVector2D pos) {
 // -------------------------------------------------------------
 // 5. RADIO BUTTON
 // -------------------------------------------------------------
+[[deprecated("Use ui::Radio::Make(label, &selection, value) or ui::RadioGroup::Make(...) instead")]]
 inline bool RadioButton(const char* label, int* currentSelection, int value, CVector2D pos) {
     const Theme& t = GetTheme();
     unsigned int id = HashId(label) + value;
@@ -427,6 +437,7 @@ inline bool RadioButton(const char* label, int* currentSelection, int value, CVe
 // -------------------------------------------------------------
 // 6. TABS
 // -------------------------------------------------------------
+[[deprecated("Use ui::Tabs::Make(&index, { ... }) instead")]]
 inline int Tabs(const std::vector<std::string>& tabNames, int activeIdx, CRect rect) {
     const Theme& t = GetTheme();
     size_t count = tabNames.size();
@@ -478,6 +489,7 @@ inline int Tabs(const std::vector<std::string>& tabNames, int activeIdx, CRect r
 // -------------------------------------------------------------
 // 7. COLLAPSIBLE (Accordion)
 // -------------------------------------------------------------
+[[deprecated("Use ui::Collapsible::Make(title, &isOpen) instead")]]
 inline bool Collapsible(const char* title, bool* isOpen, CRect headerRect) {
     const Theme& t = GetTheme();
     unsigned int id = HashId(title);
@@ -510,6 +522,7 @@ inline bool Collapsible(const char* title, bool* isOpen, CRect headerRect) {
 // -------------------------------------------------------------
 // 8. SELECT / DROPDOWN
 // -------------------------------------------------------------
+[[deprecated("Use ui::Select::Make(label, &index, { ... }).searchable(bool) instead")]]
 inline bool Select(const char* label, const std::vector<std::string>& options, int* selectedIdx, bool* isOpen, CRect rect, const char* placeholder = "Select option...") {
     const Theme& t = GetTheme();
     unsigned int id = HashId(label);
@@ -615,6 +628,7 @@ inline bool Select(const char* label, const std::vector<std::string>& options, i
 // -------------------------------------------------------------
 // 9. DIALOG (Modal)
 // -------------------------------------------------------------
+[[deprecated("Use ui::Card::Make(...).children(...) with ui::Dialog(...) overlay instead")]]
 inline void Dialog(const char* title, bool* isOpen, const std::function<void(CRect contentRect)>& contentCallback, float width = 420.0f, float height = 280.0f) {
     if (!*isOpen) return;
     const Theme& t = GetTheme();
@@ -655,6 +669,7 @@ inline void Dialog(const char* title, bool* isOpen, const std::function<void(CRe
 // -------------------------------------------------------------
 // 10. TEXTAREA (Multi-Line Text Box)
 // -------------------------------------------------------------
+[[deprecated("Use ui::Textarea::Make(label, buffer, size).placeholder(...) instead")]]
 inline bool Textarea(const char* label, char* buffer, size_t bufferSize, CRect rect, const char* placeholder = "") {
     const Theme& t = GetTheme();
     unsigned int id = HashId(label);
@@ -733,6 +748,7 @@ struct SliderProps {
     const char* format{nullptr};
 };
 
+[[deprecated("Use ui::Slider::Make(label, &value).range(min, max).step(s) instead")]]
 inline bool Slider(const char* label, float* value, const SliderProps& props, CRect rect) {
     if (!value) return false;
     const Theme& t = GetTheme();
@@ -950,6 +966,7 @@ inline bool Slider(const char* label, float* value, const SliderProps& props, CR
     return (std::abs(oldVal - *value) > 1e-6f) || dragging;
 }
 
+[[deprecated("Use ui::Slider::Make(label, &value).range(min, max) instead")]]
 inline bool Slider(const char* label, float* value, float minVal, float maxVal, CRect rect) {
     SliderProps props;
     props.type = SliderType::Number;
@@ -963,6 +980,7 @@ inline bool Slider(const char* label, float* value, float minVal, float maxVal, 
 // -------------------------------------------------------------
 // 12. BADGE
 // -------------------------------------------------------------
+[[deprecated("Use ui::Badge::Make(label).variant(v) instead")]]
 inline void Badge(const char* label, CRect rect, BadgeVariant variant = BadgeVariant::Default) {
     const Theme& t = GetTheme();
     CRGBA bg = t.primary;
@@ -1000,6 +1018,7 @@ inline void Badge(const char* label, CRect rect, BadgeVariant variant = BadgeVar
 // -------------------------------------------------------------
 // 13. SEPARATOR
 // -------------------------------------------------------------
+[[deprecated("Use ui::Separator::Make().style(...) instead")]]
 inline void Separator(CVector2D start, float width) {
     const Theme& t = GetTheme();
     Renderer::DrawRect(CRect(start.x, start.y, start.x + width, start.y + 1.0f), t.border);
@@ -1015,6 +1034,7 @@ struct IndexSelectProps {
     bool disabled{false};
 };
 
+[[deprecated("Use ui::EnumSelect::Make(label, &index, { ... }).loop(bool) instead")]]
 inline bool IndexSelect(const char* label, int* selectedIndex, const char* const* items, int itemCount, CRect rect, const IndexSelectProps& props = {}) {
     if (!selectedIndex || itemCount <= 0 || !items) return false;
     const Theme& t = GetTheme();
@@ -1114,6 +1134,7 @@ inline bool IndexSelect(const char* label, int* selectedIndex, const char* const
     return *selectedIndex != oldIdx;
 }
 
+[[deprecated("Use ui::EnumSelect::Make(label, &index, items) instead")]]
 inline bool IndexSelect(const char* label, int* selectedIndex, const std::vector<std::string>& items, CRect rect, const IndexSelectProps& props = {}) {
     std::vector<const char*> ptrs;
     ptrs.reserve(items.size());
@@ -1121,23 +1142,28 @@ inline bool IndexSelect(const char* label, int* selectedIndex, const std::vector
     return IndexSelect(label, selectedIndex, ptrs.data(), static_cast<int>(ptrs.size()), rect, props);
 }
 
+[[deprecated("Use ui::EnumSelect::Make(label, &index, { ... }) instead")]]
 inline bool IndexSelect(const char* label, int* selectedIndex, std::initializer_list<const char*> items, CRect rect, const IndexSelectProps& props = {}) {
     std::vector<const char*> ptrs(items);
     return IndexSelect(label, selectedIndex, ptrs.data(), static_cast<int>(ptrs.size()), rect, props);
 }
 
+[[deprecated("Use ui::EnumSelect::Make(label, &index, items) instead")]]
 inline bool Stepper(const char* label, int* selectedIndex, const char* const* items, int itemCount, CRect rect, const IndexSelectProps& props = {}) {
     return IndexSelect(label, selectedIndex, items, itemCount, rect, props);
 }
 
+[[deprecated("Use ui::EnumSelect::Make(label, &index, items) instead")]]
 inline bool Stepper(const char* label, int* selectedIndex, const std::vector<std::string>& items, CRect rect, const IndexSelectProps& props = {}) {
     return IndexSelect(label, selectedIndex, items, rect, props);
 }
 
+[[deprecated("Use ui::EnumSelect::Make(label, &index, { ... }) instead")]]
 inline bool Stepper(const char* label, int* selectedIndex, std::initializer_list<const char*> items, CRect rect, const IndexSelectProps& props = {}) {
     return IndexSelect(label, selectedIndex, items, rect, props);
 }
 
+[[deprecated("Use ui::EnumSelect::Make(label, &value, { ... }) instead")]]
 inline bool Stepper(const char* label, int* value, int minVal, int maxVal, CRect rect, int step = 1, bool wrap = false) {
     if (!value) return false;
     char buf[32];
@@ -1256,6 +1282,7 @@ struct MenuState {
 };
 inline std::unordered_map<unsigned int, MenuState> g_menuStates;
 
+[[deprecated("Use ui::MenuItem::Make(label).value(text).control(fn) instead")]]
 inline bool MenuItem(const char* label, CRect rect, const MenuItemProps& props = {}, const std::function<void(CRect rightRect)>& control = nullptr) {
     const Theme& t = GetTheme();
     unsigned int id = HashId(label ? label : "MenuItem");
@@ -1372,6 +1399,7 @@ inline bool MenuItem(const char* label, CRect rect, const MenuItemProps& props =
     return clicked;
 }
 
+[[deprecated("Use ui::MenuItem::Make(label).value(text) instead")]]
 inline bool MenuItem(const char* label, const char* valueText, CRect rect, MenuItemProps props = {}) {
     props.valueText = valueText;
     return MenuItem(label, rect, props, nullptr);
@@ -1380,6 +1408,7 @@ inline bool MenuItem(const char* label, const char* valueText, CRect rect, MenuI
 // -------------------------------------------------------------
 // 16. MENU (Trainer-style vertical list manager)
 // -------------------------------------------------------------
+[[deprecated("Use ui::Menu::Make(width, maxVisible).title(...).subtitle(...).children(...) instead")]]
 inline void Menu(const MenuProps& props, const std::function<void()>& content) {
     if (!content) return;
     const Theme& t = GetTheme();
@@ -1495,5 +1524,7 @@ inline void Menu(const MenuProps& props, const std::function<void()>& content) {
         }
     }
 }
+
+#pragma warning(pop)
 
 } // namespace sa_ui
