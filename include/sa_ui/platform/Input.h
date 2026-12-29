@@ -14,11 +14,14 @@
 #include <windows.h>
 #include <xinput.h>
 #include "Renderer.h"
-#include "Theme.h"
+#include "Gamepad.h"
+
+#pragma comment(lib, "xinput9_1_0.lib")
 
 #pragma comment(lib, "xinput9_1_0.lib")
 
 namespace sa_ui {
+namespace platform {
 
 class Input {
 public:
@@ -118,6 +121,9 @@ private:
 
     static void LoadDefaultCursor() {
         if (s_mouseTextureAttempted) return;
+        // Only touch the TXD store once the game has created it; retry on a
+        // later DrawCursor if it is not ready yet.
+        if (!CTxdStore::ms_pTxdPool) return;
         s_mouseTextureAttempted = true;
 
         s_mouseTxdSlot = CTxdStore::FindTxdSlot("fronten_pc");
@@ -131,7 +137,9 @@ private:
             CTxdStore::AddRef(s_mouseTxdSlot);
             CTxdStore::PushCurrentTxd();
             CTxdStore::SetCurrentTxd(s_mouseTxdSlot);
-            s_mouseTexture = RwTextureRead("mouse", nullptr);
+            if (RwTexDictionaryGetCurrent()) {
+                s_mouseTexture = RwTextureRead("mouse", nullptr);
+            }
             CTxdStore::PopCurrentTxd();
         }
     }
@@ -147,7 +155,8 @@ public:
             wndProcHooked = true;
         }
         s_origUpdateMouseByte = *reinterpret_cast<unsigned char*>(0x53F3C0);
-        LoadDefaultCursor();
+        // Cursor texture loading is deferred to the first DrawCursor call: at
+        // initRwEvent the TXD store is not ready and RwTextureRead crashes.
     }
 
     static void Shutdown() {
@@ -320,21 +329,8 @@ public:
         navTabPrev = padL1;
         navTabNext = padR1;
 
-        if (uiOpen && !isEditing && !navList.empty()) {
-            if (navFocusId == 0) {
-                navFocusId = navList[0];
-            } else {
-                auto it = std::find(navList.begin(), navList.end(), navFocusId);
-                int idx = (it != navList.end()) ? static_cast<int>(std::distance(navList.begin(), it)) : 0;
-                if (navDown) {
-                    idx = (idx + 1) % static_cast<int>(navList.size());
-                    navFocusId = navList[idx];
-                } else if (navUp) {
-                    idx = (idx - 1 + static_cast<int>(navList.size())) % static_cast<int>(navList.size());
-                    navFocusId = navList[idx];
-                }
-            }
-        }
+        // Focus movement is handled by the core runtime after it has collected
+        // this frame's focusable elements.
 
         // Block GTA SA player controls & camera mouse look when UI is open & captured
         if (uiOpen) {
@@ -391,6 +387,9 @@ public:
             }
             s_wasPadDisabled = false;
         }
+
+        // Optional GInput metadata (glyphs / input origin); CPad remains authoritative.
+        Gamepad::Update(uiOpen);
     }
 
     static void PostFrame(bool uiOpen = false) {
@@ -415,7 +414,7 @@ public:
                 mousePos.y >= rect.top  && mousePos.y <= rect.bottom);
     }
 
-    static void DrawCursor(const Theme& theme) {
+    static void DrawCursor(CRGBA fillCol, bool useGameCursor) {
         if (!isCursorVisible) return;
 
         if (!s_mouseTextureAttempted) {
@@ -426,7 +425,7 @@ public:
         float y = mousePos.y;
 
         // Native GTA SA frontend mouse cursor (models/fronten_pc.txd > mouse)
-        if (theme.useGameDefaultCursor && s_mouseTexture && s_mouseTexture->raster) {
+        if (useGameCursor && s_mouseTexture && s_mouseTexture->raster) {
             RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(s_mouseTexture));
             RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void*)FALSE);
             RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)FALSE);
@@ -472,7 +471,6 @@ public:
         };
 
         CRGBA borderCol{0, 0, 0, 220};
-        CRGBA fillCol = theme.foreground;
 
         // Shadow
         Renderer::DrawRect(CRect(x + 2, y + 2, x + 12, y + 16), CRGBA{0, 0, 0, 80});
@@ -497,4 +495,5 @@ public:
     }
 };
 
+} // namespace platform
 } // namespace sa_ui

@@ -10,6 +10,7 @@
 #include <algorithm>
 
 namespace sa_ui {
+namespace platform {
 
 enum class ImageFit { Stretch, Contain, Cover };
 
@@ -75,4 +76,5 @@ inline void DrawImage(const std::string& imageId, CRect rect, CRGBA tint = {255,
     sprite.Draw(drawRect, tint);
 }
 
+} // namespace platform
 } // namespace sa_ui

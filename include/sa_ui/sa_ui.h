@@ -1,18 +1,39 @@
 #pragma once
 
-#include "Theme.h"
-#include "Token.h"
-#include "LayoutContext.h"
-#include "Style.h"
-#include "Font.h"
-#include "Renderer.h"
-#include "Input.h"
-#include "Image.h"
-#include "Primitives.h"
-#include "Components.h"
-#include "Widgets.h"
-#include "Layout.h"
-#include "Toast.h"
+// sa_ui — HTML-like native UI core, overridable shadcn-style tokens, and kit.
+//
+// Layers:
+//   platform/  RenderWare/D3D9 renderer, fonts, images, input
+//   token/     Theme (every token overridable) + token:: getters
+//   core/      Element tree, flex layout, interaction runtime, overlays
+//   kit/       shadcn-style components built on core + token + headless
+
+#include "platform/Renderer.h"
+#include "platform/Font.h"
+#include "platform/Image.h"
+#include "platform/Input.h"
+#include "platform/Gamepad.h"
+#include "platform/Icons.h"
+
+#include "token/Theme.h"
+#include "token/Token.h"
+
+#include "core/Types.h"
+#include "core/Element.h"
+#include "core/Layout.h"
+#include "core/Draw.h"
+#include "core/Runtime.h"
+#include "core/Headless.h"
+
+#include "kit/Common.h"
+#include "kit/Basics.h"
+#include "kit/Icon.h"
+#include "kit/Prompts.h"
+#include "kit/Forms.h"
+#include "kit/Overlays.h"
+#include "kit/Navigation.h"
+#include "kit/Data.h"
+
 #include "CTimer.h"
 #include "CCamera.h"
 
@@ -20,17 +41,26 @@ namespace sa_ui {
 
 inline bool s_wasUiOpen = false;
 inline float s_originalTimeScale = 1.0f;
+inline bool s_initialized = false;
 
 inline void Init(const Theme& theme = Theme::ZincDark()) {
     SetTheme(theme);
-    Renderer::Init();
-    FontManager::Init();
-    Input::Init();
+    platform::Renderer::Init();
+    platform::FontManager::Init();
+    platform::Input::Init();
+
+    // Optional bundled icon fonts (resolve relative to .asi / game dir).
+    // Missing files are ignored; kit::Icon simply renders nothing.
+    platform::IconManager::LoadLucide();
+    platform::IconManager::LoadTabler();
+    s_initialized = true;
 }
 
 inline void BeginFrame(bool uiOpen) {
+    // Hot-reloaded plugins never see initRwEvent again; initialize lazily.
+    if (!s_initialized) Init(GetTheme());
     const Theme& theme = GetTheme();
-    Input::Update(uiOpen);
+    core::Runtime::Get().BeginFrame(uiOpen);
 
     // Time scale slowing / pausing management
     if (uiOpen && !s_wasUiOpen) {
@@ -45,32 +75,33 @@ inline void BeginFrame(bool uiOpen) {
         TheCamera.m_nMotionBlur = 0;
         TheCamera.m_nMotionBlurAddAlpha = 0;
 
-        // Recenter cursor to screen center to protect flight / driving mouse look from snapping
-        if (Input::gameHwnd && RsGlobal.maximumWidth > 0 && RsGlobal.maximumHeight > 0) {
+        // Recenter cursor to protect flight/driving mouse look from snapping.
+        if (platform::Input::gameHwnd && RsGlobal.maximumWidth > 0 && RsGlobal.maximumHeight > 0) {
             POINT pt{ RsGlobal.maximumWidth / 2, RsGlobal.maximumHeight / 2 };
-            ClientToScreen(Input::gameHwnd, &pt);
+            ClientToScreen(platform::Input::gameHwnd, &pt);
             SetCursorPos(pt.x, pt.y);
-            Input::mousePos = { static_cast<float>(pt.x), static_cast<float>(pt.y) };
-            Input::mouseDelta = { 0.0f, 0.0f };
+            platform::Input::mousePos = { static_cast<float>(pt.x), static_cast<float>(pt.y) };
+            platform::Input::mouseDelta = { 0.0f, 0.0f };
         }
     }
     s_wasUiOpen = uiOpen;
 
-    // Full-screen backdrop dim overlay
     if (uiOpen && theme.showBackdropOverlay) {
-        float sW = (float)RsGlobal.maximumWidth;
-        float sH = (float)RsGlobal.maximumHeight;
-        Renderer::DrawBackdropOverlay(CRect(0.0f, 0.0f, sW, sH), theme.backdropOverlayCol);
+        const float sW = static_cast<float>(RsGlobal.maximumWidth);
+        const float sH = static_cast<float>(RsGlobal.maximumHeight);
+        platform::Renderer::DrawBackdropOverlay(CRect(0.0f, 0.0f, sW, sH), theme.backdropOverlayCol);
     }
 }
 
 inline void EndFrame(bool uiOpen) {
     if (uiOpen) {
-        FlushOverlays();
-        Input::DrawCursor(GetTheme());
+        kit::Toast::Build();
     }
-    Toast::Render();
-    Input::PostFrame(uiOpen);
+    core::Runtime::Get().EndFrame(uiOpen);
+    platform::FontManager::RenderNativePending();
+    if (uiOpen) {
+        platform::Input::DrawCursor(GetTheme().foreground, GetTheme().useGameDefaultCursor);
+    }
 }
 
 inline void Shutdown() {
@@ -79,11 +110,13 @@ inline void Shutdown() {
     }
     TheCamera.m_nMotionBlur = 0;
     TheCamera.m_nMotionBlurAddAlpha = 0;
-    Renderer::Shutdown();
-    Input::Shutdown();
-    FontManager::Shutdown();
-    ImageManager::Shutdown();
+    platform::Renderer::Shutdown();
+    platform::Input::Shutdown();
+    platform::Gamepad::Shutdown();
+    platform::IconManager::Shutdown();
+    platform::FontManager::Shutdown();
+    platform::ImageManager::Shutdown();
+    s_initialized = false;
 }
 
 } // namespace sa_ui
-// ponytail: immediate-mode direct submission to RwIm2D; add auto-flexbox layout manager when complex nested responsive grids requested.

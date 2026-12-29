@@ -13,6 +13,7 @@
 #include <algorithm>
 
 namespace sa_ui {
+namespace platform {
 
 class Renderer {
 private:
@@ -142,19 +143,30 @@ private:
     }
 
 public:
-    static void Init() {
-        static bool s_hooked = false;
-        if (s_hooked) return;
-        s_hooked = true;
-
-        // Shaders live in D3DPOOL_DEFAULT: drop them with the device, recreate lazily.
-        plugin::Events::d3dLostEvent += [] { ReleaseShadowShader(); };
-        plugin::Events::shutdownRwEvent += [] { ReleaseShadowShader(); };
-    }
-
-    static void Shutdown() { ReleaseShadowShader(); }
+    // Explicit hook IDs so Shutdown() can unsubscribe before the ASI unloads
+    // (a bare `+=` callback would stay registered and dangle after FreeLibrary).
+    static constexpr unsigned int kHookD3DLost = 0x5A010001u;
+    static constexpr unsigned int kHookShutdownRw = 0x5A010002u;
 
     static void OnDeviceLost() { ReleaseShadowShader(); }
+
+    static inline bool s_hooksRegistered{false};
+
+    static void Init() {
+        if (s_hooksRegistered) return;
+        s_hooksRegistered = true;
+
+        // Shaders live in D3DPOOL_DEFAULT: drop them with the device, recreate lazily.
+        plugin::Events::d3dLostEvent.AddAfterAtId(kHookD3DLost, [] { OnDeviceLost(); });
+        plugin::Events::shutdownRwEvent.AddAfterAtId(kHookShutdownRw, [] { ReleaseShadowShader(); });
+    }
+
+    static void Shutdown() {
+        plugin::Events::d3dLostEvent.RemoveAfterById(kHookD3DLost);
+        plugin::Events::shutdownRwEvent.RemoveAfterById(kHookShutdownRw);
+        s_hooksRegistered = false;
+        ReleaseShadowShader();
+    }
 
     static void DrawRect(CRect rect, CRGBA col) {
         CSprite2d::DrawRect(rect, col);
@@ -274,17 +286,14 @@ public:
     // `spread` is the solid halo width (dist <= spread is fully opaque) and is
     // clamped to 1px so the shadow never reads as a hard band around the box;
     // `blur` is the quadratic feather band after it.
-    static void DrawShadow(CRect rect, float radius, float spread = 0.0f, CRGBA shadowCol = {0, 0, 0, 160}, float blur = 20.0f) {
+    static void DrawShadow(CRect rect, float radius, float offsetY = 1.0f, CRGBA shadowCol = {0, 0, 0, 160}, float blur = 20.0f) {
         const float w = rect.right - rect.left;
         const float h = rect.bottom - rect.top;
         if (w <= 0.0f || h <= 0.0f || shadowCol.a == 0) return;
 
-        // Legacy callers pass 2..16px here; anything past 1px is a visible ledge.
-        spread = (std::min)((std::max)(spread, 0.0f), 1.0f);
+        const float spread = 0.0f;
         blur = (std::max)(blur, 0.001f);
 
-        // Downward offset for depth: 1px keeps the shadow attached to the border.
-        const float offsetY = 1.0f;
         const CRect baseRc(rect.left, rect.top + offsetY, rect.right, rect.bottom + offsetY);
 
         const float halfW = w * 0.5f;
@@ -461,6 +470,22 @@ public:
         RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, v, 6);
     }
 
+    static void DrawLine(CVector2D a, CVector2D b, CRGBA col, float thickness = 1.0f) {
+        const float dx = b.x - a.x;
+        const float dy = b.y - a.y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (len <= 0.0001f) return;
+        const float nx = (-dy / len) * (thickness * 0.5f);
+        const float ny = (dx / len) * (thickness * 0.5f);
+        PrepareRenderState();
+        RwIm2DVertex v[4];
+        SetVertex(v[0], a.x - nx, a.y - ny, col);
+        SetVertex(v[1], a.x + nx, a.y + ny, col);
+        SetVertex(v[2], b.x - nx, b.y - ny, col);
+        SetVertex(v[3], b.x + nx, b.y + ny, col);
+        RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, v, 4);
+    }
+
     static void PushClipRect(CRect rect) {
         auto dev = reinterpret_cast<IDirect3DDevice9*>(GetD3DDevice());
         if (!dev) return;
@@ -488,4 +513,5 @@ public:
     }
 };
 
+} // namespace platform
 } // namespace sa_ui

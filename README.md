@@ -1,102 +1,34 @@
-# sa_ui — Modern Native UI Library for GTA San Andreas
+# sa_ui — HTML-like Native UI Core for GTA San Andreas
 
 > [!WARNING]
-> **100% AI-Coded & Work-In-Progress (WIP)**  
-> The entire library was generated and iterated via LLM agents. It is battle-tested against a live game session, but the API surface is still moving. Expect breaking changes, rough edges, and the occasional crash.
+> Header-only, in-game UI library for **Grand Theft Auto: San Andreas (1.0 US)** built on RenderWare 2D (`RwIm2D`) & Direct3D 9. Lives inside the game's own draw pipeline.
 
-A header-only, shadcn-inspired native UI component library for **Grand Theft Auto: San Andreas (1.0 US)** built on RenderWare 2D (`RwIm2D`) & Direct3D 9.
+`sa_ui` is split into four layers:
 
-This is **not** an ImGui/ReShade overlay. Everything renders inside the game's own draw pipeline, so it composites correctly with the world, radar, and HUD.
+| Layer | Path | Role |
+|---|---|---|
+| **platform** | `include/sa_ui/platform/` | RenderWare/D3D9 renderer, `ID3DXFont`/`CFont` fonts, TXD images, mouse/keyboard/gamepad input, optional GInput, Lucide/Tabler icon fonts |
+| **token** | `include/sa_ui/token/` | `Theme` struct — every token overridable — and `token::` getters |
+| **core** | `include/sa_ui/core/` | HTML-like element tree (`div/span/text/image/input/textarea/overlay`), flexbox layout, interaction runtime, headless behaviour |
+| **kit** | `include/sa_ui/kit/` | shadcn-style components built only from core + headless + tokens |
 
----
-
-## Table of Contents
-
-- [Features](#features)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Component Reference](#component-reference)
-- [Declarative Layout](#declarative-layout)
-- [Theming](#theming)
-- [Typography & Fonts](#typography--fonts)
-- [Images](#images)
-- [Toasts](#toasts)
-- [Input & Gamepad](#input--gamepad)
-- [Demo Project](#demo-project)
-- [Repo Layout](#repo-layout)
-- [Credits](#credits)
-
----
-
-## Features
-
-| Area | Capabilities |
-|---|---|
-| **Containers** | `Card` (freeform dashboard), `Menu` (trainer-style vertical list with auto-scroll), `Tabs`, `Collapsible`, `Dialog` (modal) |
-| **Inputs** | `InputText`, `Textarea`, `Checkbox`, `RadioButton`, `Select` (dropdown), `Slider` (number/percent with fine-tune & default snap), `IndexSelect` / `Stepper` (enum stepper) |
-| **Actions** | `Button` (7 variants, 3 sizes, loading & disabled states), `MenuItem` (full-width row with marquee scroll) |
-| **Layout** | Immediate-mode `Flex` / `Grid` containers, explicit `CRect` placement, `Text`, `Separator`, `Badge` |
-| **Theming** | Token-based `Theme` struct (Tailwind/shadcn color scale), 4 built-in presets, full custom theme support |
-| **Typography** | TrueType/OpenType loader (`ID3DXFont`), system fonts, native GTA `CFont` roles (Pricedown / Menu / Subtitle / Gothic) |
-| **Images** | RenderWare TXD textures with `Stretch` / `Contain` / `Cover` fit modes |
-| **Feedback** | Floating `Toast` notifications, backdrop dim overlay, optional time-scale pause while open |
-
----
+No AI components, no brand themes bundled.
 
 ## Requirements
 
-- **Game**: Grand Theft Auto: San Andreas 1.0 US (`gta_sa.exe`)
-- **SDK**: [Dryxio/plugin-sdk-sa](https://github.com/Dryxio/plugin-sdk-sa) — the extended Plugin-SDK fork with reverse-engineered game structures
-- **Toolchain**: Visual Studio 2022/2026, **Win32 (x86)**, C++20 (`/std:c++latest`)
-- **Runtime**: ASI Loader (e.g. [Silent's ASI Loader](https://gtaforums.com/topic/523431-silents-asi-loader/)) for the demo build
-
----
+- GTA SA 1.0 US, [Dryxio/plugin-sdk-sa](https://github.com/Dryxio/plugin-sdk-sa), Visual Studio 2022/2026, Win32 x86, C++20 (`/std:c++latest`).
+- Link: `gdi32.lib`, `user32.lib`, `d3dx9.lib`, `Plugin.lib`.
 
 ## Installation
-
-`sa_ui` is a **header-only** library. You do not ship a separate `.asi` with your mod — you just add the include path and include the header.
-
-### 1. Clone
-
-```bash
-git clone https://github.com/mbahArip/sa_ui.git
-```
-
-### 2. Add the include path to your `.vcxproj`
 
 ```xml
 <AdditionalIncludeDirectories>$(YourSaUiPath)\include;$(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
 ```
 
-> Replace `$(YourSaUiPath)` with your local clone path, e.g. `C:\Users\me\dev\sa_project\sa_ui`.
-
-### 3. Link the required libraries
-
-```xml
-<AdditionalDependencies>gdi32.lib;user32.lib;$(SdkRoot)\shared\dxsdk\d3dx9.lib;%(AdditionalDependencies)</AdditionalDependencies>
-```
-
-`$(SdkRoot)` must point at your `plugin-sdk-sa` clone. The demo project resolves it from the `SA_SDK_ROOT` environment variable, falling back to a local path:
-
-```powershell
-$env:SA_SDK_ROOT = "D:\path\to\plugin-sdk-sa"
-```
-
-You can also override it per build:
-
-```powershell
-MSBuild sa_ui.vcxproj /p:Configuration=Release /p:Platform=Win32 /p:SdkRoot="D:\path\to\plugin-sdk-sa"
-```
-
-### 4. Include and use
-
 ```cpp
 #include <plugin.h>
 #include <sa_ui/sa_ui.h>
 ```
-
----
 
 ## Quick Start
 
@@ -105,495 +37,258 @@ MSBuild sa_ui.vcxproj /p:Configuration=Release /p:Platform=Win32 /p:SdkRoot="D:\
 #include <sa_ui/sa_ui.h>
 
 using namespace plugin;
+namespace core = sa_ui::core;
+namespace kit  = sa_ui::kit;
+namespace token = sa_ui::token;
 
 class MyModPlugin {
     bool showMenu = false;
     bool godMode = false;
-    int  selectedTab = 0;
 
 public:
     MyModPlugin() {
-        // 1. Initialize the library once RenderWare is up
         Events::initRwEvent += [] {
             sa_ui::Init(sa_ui::Theme::ZincDark());
-            sa_ui::FontManager::LoadSystem("default", "Segoe UI", 15, FW_SEMIBOLD);
+            sa_ui::platform::FontManager::LoadSystem("default", "Segoe UI", 16, FW_SEMIBOLD);
         };
 
-        // 2. Toggle the menu
         Events::gameProcessEvent += [this] {
             if (KeyPressed(VK_F4)) showMenu = !showMenu;
         };
 
-        // 3. Draw inside the HUD pass
         Events::drawHudEvent += [this] {
             sa_ui::BeginFrame(showMenu);
-
             if (showMenu) {
-                CRect panel(100.0f, 100.0f, 480.0f, 460.0f);
-                sa_ui::BeginCard(panel, "Trainer", "Manage your player options");
-
-                selectedTab = sa_ui::Tabs({"Player", "Vehicles"}, selectedTab,
-                                          CRect(116.0f, 160.0f, 464.0f, 195.0f));
-
-                if (selectedTab == 0) {
-                    sa_ui::Checkbox("God Mode", &godMode, { 116.0f, 215.0f });
-
-                    if (sa_ui::Button("Heal CJ",
-                                      CRect(116.0f, 260.0f, 250.0f, 296.0f),
-                                      sa_ui::ButtonVariant::Primary)) {
-                        if (CPlayerPed* p = FindPlayerPed(0)) p->m_fHealth = 1000.0f;
-                    }
-                }
+                core::div().size_full().p(60.0f).flex_row().items_start().justify_start()
+                    .child(kit::Card()
+                        .key("mod:panel").w(420.0f)
+                        .header("TRAINER", "Built with core elements + kit components")
+                        .content(kit::Checkbox(&godMode, "God Mode").build())
+                        .content(kit::Button("Heal CJ")
+                            .variant(kit::ButtonVariant::Default)
+                            .on_press([] {
+                                if (CPlayerPed* p = FindPlayerPed(0)) p->m_fHealth = 1000.0f;
+                            })
+                            .build())
+                        .build())
+                    .render();
             }
-
             sa_ui::EndFrame(showMenu);
         };
 
-        // 4. Release resources on shutdown / hot-reload
-        Events::shutdownRwEvent += [] {
-            sa_ui::Shutdown();
-        };
+        Events::shutdownRwEvent += [] { sa_ui::Shutdown(); };
     }
 } myModPlugin;
 ```
 
-### Lifecycle Contract
+### Lifecycle
 
-| Phase | Call | Notes |
+| Event | Call | Notes |
 |---|---|---|
-| `initRwEvent` | `sa_ui::Init(theme)` | Creates font manager + input state. Safe to call once. |
-| `drawHudEvent` | `sa_ui::BeginFrame(isOpen)` → widgets → `sa_ui::EndFrame(isOpen)` | **Every widget must be called between these two.** |
-| `shutdownRwEvent` | `sa_ui::Shutdown()` | Frees fonts, images, and overlay state. |
+| `initRwEvent` | `sa_ui::Init(theme)` | Sets theme, initialises renderer/fonts/input. |
+| `drawHudEvent` | `sa_ui::BeginFrame(open)` → build elements → `EndFrame(open)` | Call `.render()` on each root element between the two. |
+| `shutdownRwEvent` | `sa_ui::Shutdown()` | Frees fonts, images, shader/input hooks. |
 
-`BeginFrame` handles the time-scale pause, backdrop dim overlay, and input state update. `EndFrame` flushes stacked overlays (dropdown popovers, dialogs), draws the cursor, and renders pending toasts.
+`BeginFrame` pauses time-scale (if configured), installs the backdrop overlay and updates input. `EndFrame` lays out the submitted tree, handles interaction/navigation/overlays, paints, renders toasts and the cursor.
 
----
+## Core (HTML-like, unstyled)
 
-## Component Reference
+Core elements paint **nothing** they were not explicitly told to paint: no default background, border, radius, shadow or padding. Text/caret defaults resolve from the active theme tokens.
 
-All widgets are immediate-mode: call them directly inside the draw pass.
+| Primitive | HTML analog | Notes |
+|---|---|---|
+| `core::div()` | `<div>` | Block/flex column container |
+| `core::span()` | `<span>` | Inline row container (also text shorthand `core::span("text")`) |
+| `core::text("...")` | text run | Single styled run, `.wrap()`, `.truncate()` |
+| `core::native_text("...", style)` | text run | GTA `CFont` text: `Pricedown`, `Menu` (default), `Subtitle`, `Gothic` |
+| `core::image("id", fit)` | `<img>` | TXD texture with `Stretch/Contain/Cover` |
+| `core::input(buf, size)` | `<input>` | Single-line edit: caret, selection, typing, gamepad Enter to edit |
+| `core::textarea(buf, size)` | `<textarea>` | Multi-line edit (`Shift+Enter` newline, `Enter` commit) |
+| `core::overlay()` | `<dialog>` + Popover API | Top layer, anchored/modal, flip/clamp, light/ESC dismiss |
 
-### Card — freeform dashboard
+Headless helpers (`core::headless`): `Pressable`, `Disclosure`, `RovingFocus`, `Dismiss`, `FormScope`.
 
-```cpp
-CRect cardRect(100.0f, 100.0f, 480.0f, 520.0f);
-sa_ui::BeginCard(cardRect, "Vehicle Spawner", "Select and customize vehicles");
-```
+### Layout
 
-Or the compound form with position presets and a banner:
-
-```cpp
-sa_ui::Card({
-    .position = sa_ui::CardPosition::TopLeft,
-    .marginX = 50.0f,
-    .marginY = 50.0f,
-    .width = 460.0f,
-    .height = 560.0f,
-    .banner = {
-        .color = CRGBA{20, 90, 60, 255},
-        .height = 80.0f,
-        .align = sa_ui::CardHeaderAlign::Center
-    },
-    .title = "SAN ANDREAS"
-}, [&] {
-    // Tabs, Grid, Sliders, Checkboxes...
-});
-```
-
-Positions: `Manual`, `Center`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, `LeftCenter`, `RightCenter`.
-
-### Button
+`Element` is a value-type builder:
 
 ```cpp
-if (sa_ui::Button("Spawn Bullet", CRect(120.0f, 200.0f, 280.0f, 236.0f), sa_ui::ButtonVariant::Primary)) { /* ... */ }
-if (sa_ui::Button("Delete Vehicle", CRect(290.0f, 200.0f, 450.0f, 236.0f), sa_ui::ButtonVariant::Destructive)) { /* ... */ }
+core::div()
+    .key("row")
+    .flex_row().items_center().gap(token::space::_2())
+    .p(token::space::_3())
+    .bg(token::card()).border(1, token::border()).rounded(token::radius::lg())
+    .shadow(token::shadow::sm())
+    .child(core::text("Hello").color(token::card_foreground()))
+    .on_press([] { /* ... */ })
+    .hover_bg(token::accent())
+    .focus_ring(token::ring(), 2.0f)
+    .render();
 ```
 
-Variants: `Primary`, `Secondary`, `Outline`, `Ghost`, `Destructive`, `Link`. Sizes: `Sm`, `Md`, `Lg`.
+Supported: `flex_row/flex_col`, `flex_wrap/no_wrap` (row wrap; column wrap is unsupported), `gap`, `justify_*`, `items_*`, `self_*`, `w/h/min_w/max_w/min_h/max_h`, `w_full/h_full/size_full`, `grow/shrink/basis/flex_1`, `p/px/py/pt/pr/pb/pl`, `m/mx/my/mt/mr/mb/ml`, `absolute/top/right/bottom/left/z`, `hidden()`, `clip()`, `scroll_y()`, visual props (`bg`, `border`, `border_color`, `rounded`, `shadow`, `opacity`), interaction props (`focusable`, `disable`, `on_press`, `on_hover`, `on_change`, `on_drag`, `on_adjust`, `hover_*`, `active_*`, `focus_*`, state patches `hover_bg`, `active_bg`, `focus_ring`, ...), and overlay config (`anchor`, `place`, `as_modal`, `dismiss_outside`, `dismiss_escape`, `match_anchor_width`, `on_dismiss`).
 
-### InputText / Textarea
+Keys: `.key("stable-id")` keeps focus/scroll/state stable across frames. Auto IDs are derived from tree position when omitted.
+
+### Runtime
+
+`core::Runtime` (used internally by `BeginFrame/EndFrame`):
+
+- Per-frame build → layout → paint, no per-widget heap churn beyond the element tree.
+- Hit testing in paint order, modal scopes, light-dismiss overlays.
+- Roving keyboard/gamepad focus: arrows move focus (or inside an open anchored overlay), Enter/Cross activates, ESC/Circle dismisses, Left/Right adjusts focused sliders/toggles, L1/R1 jumps, holding a direction in a list scrolls focused items into view.
+- Wheel scrolling on any `.scroll_y()` container.
+- Per-key state store: `core::state::GetBool/SetBool`, `GetFloat/SetFloat`, `GetInt/SetInt`, `ToggleBool`.
+- `core::Runtime::Get().RectOfKey("key", rect)` exposes the previous frame's rect.
+
+## Tokens — every token overridable
+
+`sa_ui::Theme` holds every token; `token::` getters read the active theme at call time, so one change affects core defaults and kit components together.
 
 ```cpp
-static char playerName[64] = "Carl Johnson";
-sa_ui::InputText("NameInput", playerName, sizeof(playerName),
-                 CRect(120.0f, 160.0f, 460.0f, 196.0f), "Enter name...");
-
-static char notes[256] = "Default mod notes...";
-sa_ui::Textarea("NotesInput", notes, sizeof(notes),
-                CRect(120.0f, 210.0f, 460.0f, 320.0f), "Enter notes here...");
+sa_ui::Theme t = sa_ui::Theme::ZincDark();
+t.radius = 10.0f;                 // derives radius sm/md/lg/xl/2xl/3xl/4xl
+t.primary = CRGBA{16, 185, 129, 255};
+t.space[2] = 5.0f;                // space_1 (index map below)
+t.shadowMd.blur = 10.0f;
+t.textBase = 16;
+sa_ui::SetTheme(t);
 ```
 
-### Checkbox / RadioButton
+Scoped override:
 
 ```cpp
-static bool godMode = false;
-if (sa_ui::Checkbox("God Mode", &godMode, CVector2D{ 120.0f, 340.0f })) { /* toggled */ }
-
-static int drivingStyle = 0;
-sa_ui::RadioButton("Normal", &drivingStyle, 0, CVector2D{ 120.0f, 370.0f });
-sa_ui::RadioButton("Aggressive", &drivingStyle, 1, CVector2D{ 220.0f, 370.0f });
+{
+    sa_ui::ThemeScope scope(sa_ui::Theme::ZincLight());
+    // all core/kit elements rendered inside use the light theme
+}
 ```
-
-### Tabs
-
-```cpp
-static int activeTab = 0;
-std::vector<std::string> tabLabels = { "Player", "Weapons", "Vehicles", "Config" };
-activeTab = sa_ui::Tabs(tabLabels, activeTab, CRect(120.0f, 150.0f, 460.0f, 185.0f));
-```
-
-### Collapsible
-
-```cpp
-static bool isEngineOpen = false;
-sa_ui::Collapsible("Engine Tuning", &isEngineOpen, CRect(120.0f, 200.0f, 460.0f, 234.0f));
-if (isEngineOpen) { /* draw sub-items with an offset */ }
-```
-
-### Select (dropdown)
-
-```cpp
-static int selectedCar = 0;
-static bool isDropdownOpen = false;
-std::vector<std::string> carList = { "Infernus", "Turismo", "Bullet", "Cheetah" };
-
-sa_ui::Select("CarSelect", carList, &selectedCar, &isDropdownOpen,
-              CRect(120.0f, 250.0f, 460.0f, 286.0f), "Choose car...");
-```
-
-### Dialog (modal)
-
-```cpp
-static bool isDialogOpen = false;
-
-sa_ui::Dialog("Confirm Replacement", &isDialogOpen, [&](CRect contentArea) {
-    sa_ui::FontManager::Draw("", "Replace your current vehicle?",
-        CRect(contentArea.left, contentArea.top + 10.0f, contentArea.right, contentArea.top + 40.0f),
-        sa_ui::GetTheme().foreground);
-
-    if (sa_ui::Button("Confirm", CRect(contentArea.left, contentArea.bottom - 36.0f,
-                                       contentArea.left + 120.0f, contentArea.bottom),
-                       sa_ui::ButtonVariant::Primary)) isDialogOpen = false;
-    if (sa_ui::Button("Cancel", CRect(contentArea.left + 130.0f, contentArea.bottom - 36.0f,
-                                      contentArea.left + 230.0f, contentArea.bottom),
-                       sa_ui::ButtonVariant::Ghost)) isDialogOpen = false;
-}, 440.0f, 220.0f);
-```
-
-### Slider
-
-- **Percent**: value stored as `0.0`–`1.0`, default step `0.05`, displayed as `0%`–`100%`.
-- **Number**: range may span negative to positive, default step `1.0`.
-- **Fine-tune**: click the value pill to type an exact value, or press Up/Down.
-- **Default snap**: double-click the thumb resets to `defaultValue`.
-
-```cpp
-static float opacity = 0.85f;
-sa_ui::Slider("Opacity", &opacity, {
-    .type = sa_ui::SliderType::Percent,
-    .defaultValue = 0.85f,
-    .hasDefault = true
-}, CRect(120.0f, 300.0f, 460.0f, 336.0f));
-
-static float pitchOffset = 0.0f;
-sa_ui::Slider("Pitch Offset", &pitchOffset, {
-    .type = sa_ui::SliderType::Number,
-    .min = -45.0f, .max = 45.0f, .step = 1.0f
-}, CRect(120.0f, 350.0f, 460.0f, 386.0f));
-```
-
-### IndexSelect / Stepper
-
-Compact horizontal enum switcher — `[ < ] Option [ > ]` — preferred over dropdowns for enums.
-
-```cpp
-static int weatherIdx = 0;
-sa_ui::IndexSelect("Weather", &weatherIdx, { "Sunny", "Extra Sunny", "Cloudy", "Rainy", "Foggy" },
-                    CRect(120.0f, 430.0f, 460.0f, 464.0f));
-
-static int stars = 3;
-sa_ui::Stepper("Wanted Level", &stars, 0, 6,
-               CRect(120.0f, 475.0f, 460.0f, 509.0f), /*step=*/1, /*wrap=*/true);
-```
-
-`wrap` defaults to `false` (clamps at the ends); set `true` to loop.
-
-### MenuItem
-
-Full-width trainer row: native `FONT_MENU` label on the left, value text or a child control on the right.
-
-- Labels longer than the available width scroll smoothly after 500 ms of hover/nav focus (`wrap = false`), or wrap (`wrap = true`). Clipped with a D3D9 scissor rect.
-- `disabled = true` greys the row and blocks interaction.
-- `showDivider = true` draws a bottom separator line.
-
-```cpp
-// Inside a Menu or Card:
-sa_ui::MenuItem("Teleport to Marker", ">", { .showDivider = true });
-
-// With an inline right-hand control:
-sa_ui::MenuItem("Infinite Ammo", {}, [&](CRect rightRc) {
-    sa_ui::Checkbox("", &ammo, { rightRc.right - 20.0f, rightRc.top + 8.0f });
-});
-```
-
-### Menu (trainer stack)
-
-Auto-windowed scrolling (`maxVisible`, default 8), header banner, subtitle bar, index counter footer (`3 / 20`), scroll chevrons, and D-pad wraparound.
-
-```cpp
-sa_ui::Menu({
-    .position = sa_ui::CardPosition::TopLeft,
-    .marginX = 40.0f,
-    .marginY = 40.0f,
-    .width = 380.0f,
-    .maxVisible = 8,
-    .title = "TRAINER",
-    .subtitle = "TELEPORT MENU",
-    .banner = { .color = CRGBA{180, 20, 20, 255 } }
-}, [&] {
-    if (sa_ui::MenuItem("Los Santos Airport", ">")) { /* ... */ }
-    if (sa_ui::MenuItem("Grove Street", ">"))        { /* ... */ }
-    // 50+ items are handled transparently
-});
-```
-
-### Badge / Separator
-
-```cpp
-sa_ui::Badge("PRO", CRect(400.0f, 110.0f, 450.0f, 130.0f), sa_ui::BadgeVariant::Secondary);
-sa_ui::Separator(CVector2D{ 120.0f, 200.0f }, 340.0f);
-```
-
----
-
-## Declarative Layout
-
-For HTML-like composition, use the stack-based helpers. Containers establish a layout scope; children acquire their next rectangle from that scope.
-
-```cpp
-using namespace sa_ui;
-
-Flex({
-    .rect = CRect(100.0f, 100.0f, 520.0f, 420.0f),
-    .direction = FlexDirection::Column,
-    .gap = 12.0f,
-    .padding = 20.0f
-}, [&] {
-    CardHeader("Player Settings", "Tune the local player controls");
-    Text("Movement", { .size = 12, .color = GetTheme().mutedForeground });
-    Checkbox("God Mode", &godMode);
-    Checkbox("Infinite Ammo", &infiniteAmmo);
-    Button("Save Changes", { .variant = ButtonVariant::Primary, .width = 180.0f });
-});
-
-Grid({
-    .rect = CRect(100.0f, 100.0f, 700.0f, 320.0f),
-    .columns = 2,
-    .gap = 12.0f,
-    .padding = 16.0f
-}, [&] {
-    Checkbox("Show on Foot", &showOnFoot);
-    Checkbox("Show in Vehicle", &showInVehicle);
-    Checkbox("Lock Elevation", &lockElevation);
-});
-```
-
-`FlexProps` supports `direction` (`Row` / `Column`), `gap`, `padding`, `rect`, `width`, `height`, plus `justify` and `align` tokens.
-
-> Children with intrinsic sizing should pass an explicit `width` when used in a row. This keeps placement deterministic in an immediate-mode renderer.
-
----
-
-## Theming
-
-`Theme` is a token struct mirroring Tailwind / shadcn. Colors use RenderWare's `CRGBA{r, g, b, a}` (0–255).
-
-```cpp
-sa_ui::Theme theme = sa_ui::Theme::ZincDark();
-theme.fontDefault = "default";
-theme.fontHeading = "heading";
-theme.fontMono = "mono";
-theme.textBodySize = 15;
-theme.textSmallSize = 12;
-theme.textHeadingSize = 19;
-sa_ui::SetTheme(theme);
-```
-
-### Built-in presets
-
-| Preset | Call |
-|---|---|
-| Zinc Dark (default) | `sa_ui::Theme::ZincDark()` |
-| Zinc Light | `sa_ui::Theme::ZincLight()` |
-| Slate Dark | `sa_ui::Theme::SlateDark()` |
-| Cyberpunk | `sa_ui::Theme::Cyberpunk()` |
 
 ### Token groups
 
 | Group | Tokens |
 |---|---|
-| Surfaces | `background`, `foreground`, `card`, `cardForeground`, `popover`, `popoverForeground` |
-| Action | `primary`, `primaryForeground`, `secondary`, `secondaryForeground` |
-| Utility | `muted`, `mutedForeground`, `accent`, `accentForeground`, `destructive`, `destructiveForeground` |
+| Surfaces | `background/foreground`, `card/cardForeground`, `popover/popoverForeground` |
+| Actions | `primary/primaryForeground`, `secondary/secondaryForeground` |
+| Utility | `muted/mutedForeground`, `accent/accentForeground`, `destructive/destructiveForeground`, `success`, `warning` |
 | Borders | `border`, `input`, `ring` |
-| Geometry | `radiusSm`, `radiusMd`, `radiusLg` |
-| Behavior | `slowTimeWhenOpen`, `timeScaleOnOpen`, `showBackdropOverlay`, `backdropOverlayCol`, `useGameDefaultCursor` |
+| Charts | `chart1..chart5` (via `token::chart(n)`) |
+| Sidebar | `sidebar/sidebarForeground/sidebarPrimary/sidebarPrimaryForeground/sidebarAccent/sidebarAccentForeground/sidebarBorder/sidebarRing` |
+| Radius | `radius` → `none/sm(0.6)/md(0.8)/lg(1.0)/xl(1.4)/2xl(1.8)/3xl(2.2)/4xl(2.6)/full` |
+| Spacing | `space[19]` (`_0,_0_5,_1,_1_5,_2,_2_5,_3,_3_5,_4,_5,_6,_7,_8,_9,_10,_12,_14,_16,_20`) + `unit(n)` |
+| Shadow | `shadowSm/Md/Lg/Xl` (`blur`, `offsetY`, `color`) |
+| Typography | `fontDefault/Heading/Mono`, `fontHeader/Label/Subtitle/StyledHeader`, `textXs/Sm/Base/Lg/Xl/Xl2` |
+| Motion | `motionFast/Normal/Slow` (ms) |
+| Behaviour | `slowTimeWhenOpen`, `timeScaleOnOpen`, `showBackdropOverlay`, `backdropOverlayCol`, `useGameDefaultCursor` |
 
-### Custom theme
+Presets: `Theme::ZincDark()`, `ZincLight()`, `SlateDark()`, `NeutralDark()`, `Cyberpunk()`.
 
-```cpp
-sa_ui::Theme emerald;
-emerald.background        = CRGBA{6, 20, 15, 240};
-emerald.card              = CRGBA{10, 30, 22, 255};
-emerald.cardForeground    = CRGBA{236, 253, 245, 255};
-emerald.primary           = CRGBA{16, 185, 129, 255};
-emerald.primaryForeground = CRGBA{0, 0, 0, 255};
-emerald.ring              = CRGBA{52, 211, 153, 255};
-sa_ui::SetTheme(emerald);
-```
+## Kit components
 
----
+All kit components are value builders ending in `.build()` and render through core + tokens only.
 
-## Typography & Fonts
+**Basics** (`kit/Basics.h`): `Button` (Default/Destructive/Outline/Secondary/Ghost/Link × Default/Xs/Sm/Lg/Icon/IconXs/IconSm/IconLg, loading, disabled, prefix/suffix, `ButtonGroup`), `Badge`, `Label`, `Kbd`, `Code`, `Separator`, `Skeleton`, `Spinner`, `Progress`, `Avatar`, `Card` (+`CardTitle`/`CardDescription`), `Alert`, `AspectRatio`, `Empty`, `Item`, typography `H1–H4/P/Lead/Muted/Small/Code/Kbd`.
 
-`sa_ui` loads TrueType/OpenType fonts through Direct3D 9 (`ID3DXFont`) with private process registration (`AddFontResourceEx`), and falls back to the native `CFont` engine on failure.
+**Prompts** (`kit/Prompts.h`): `PadPrompt(PadAction)` / `PadHint(action, text)` — token-styled control chips that switch labels between vanilla (`Enter`/`Esc`/`L1`/`R1`), Xbox (`A`/`B`/`LB`/`RB`) and PlayStation (`Cross`/`Circle`/`L1`/`R1`) according to GInput device state.
 
-### From file
+**Icons** (`kit/Icon.h`): `kit::Icon(platform::Icon).size(px).color(opt).set(IconSet).build()` — 67 curated Lucide icons (default) with an optional Tabler set, rendered as font glyphs that inherit text color/opacity. Used by `Dialog` close, `Toast` variants and `Pagination` arrows.
 
-```cpp
-sa_ui::FontManager::LoadFromFile(
-    "inter",                    // Font ID handle
-    "fonts/Inter-Medium.ttf",   // File path
-    "Inter",                    // Face name inside the TTF metadata
-    16,                         // Pixel height
-    FW_NORMAL                   // FW_LIGHT | FW_NORMAL | FW_MEDIUM | FW_SEMIBOLD | FW_BOLD
-);
-```
+**Forms** (`kit/Forms.h`): `Input`, `Textarea`, `Field`, `InputGroup`, `Checkbox`, `Switch`, `RadioGroup`, `Toggle`, `ToggleGroup`, `Slider` (range/percent/step), `Select`, `NativeSelect`, `Combobox`, `InputOTP`.
 
-**Path resolution order** (no Windows font install required):
-1. Plugin directory (`PLUGIN_PATH`) — e.g. `modloader/MyMod/fonts/Inter-Medium.ttf`
-2. Game root (`GAME_PATH`) — e.g. `GTA San Andreas/fonts/Inter-Medium.ttf`
-3. Absolute path — e.g. `C:/MyProject/fonts/Inter-Medium.ttf`
+**Overlays** (`kit/Overlays.h`): `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `ContextMenu`, `HoverCard`, `Tooltip`, `Sheet`, `Drawer`, `Toast`/`Toaster`.
 
-If the file is missing or corrupt, `LoadFromFile` returns `false` and every component falls back to the native game font.
+**Navigation** (`kit/Navigation.h`): `Tabs`, `Collapsible`, `Accordion`, `Breadcrumb`, `Pagination`, `Menubar`, `NavigationMenu`, `Sidebar`/`SidebarItem`, trainer `Menu`/`MenuItem` (auto-scroll, banner, footer, D-pad focus).
 
-### System fonts
+**Data / complex** (`kit/Data.h`): `Table`, `DataTable` (search/sort), `Calendar`, `DatePicker`, `Command`, `LineChart`, `BarChart`, `CodeBlock`, `Bubble`, `Marker`, `ScrollArea`, `Resizable`, `Carousel`.
 
-```cpp
-sa_ui::FontManager::LoadSystem("heading", "Segoe UI", 18, FW_BOLD);
-```
+Every interactive element is focusable via keyboard/gamepad and exposes hover/active/focus visuals driven by tokens.
 
-### Native GTA font roles
+## Fonts & Images
+
+- `sa_ui::platform::FontManager::LoadSystem(id, face, height, weight)` / `LoadFromFile(...)`; falls back to native GTA `CFont` roles.
+- `ID3DXFont` creation requests `CLEARTYPE_QUALITY` with `ANTIALIASED_QUALITY` fallback so custom/system text stays smooth at UI sizes.
+- `sa_ui::platform::FontManager::SetUseCustomFont(false)` to force native fonts.
+- Native GTA text in elements: `core::native_text("HEADER", platform::GameFontStyle::Pricedown)` (default `Menu`), or `.native()` / `.custom()` to force a backend, `.game_font(style)` to force CFont with a style. Native text is measured and drawn through `CFont` with per-style scale calibration so it matches GameFontStyle heights; colors/opacity/wrap/align follow the normal element props. Custom/system fonts stay on `core::text(...)`.
+- `sa_ui::platform::ImageManager::LoadFromCurrentTxd("logo", "my_logo")` then `core::image("logo", platform::ImageFit::Contain)`.
+- Sizing: `FontManager::DrawSized/MeasureSized` create per-height fonts on demand from the base font face.
+- `sa_ui::BeginFrame()` lazily initializes the library if `Init()` has not run in this module (e.g. after a hot reload), so UI still comes up with the default theme.
+
+### Icons (Lucide default, Tabler optional)
+
+`fonts/lucide.ttf` (and optional `fonts/tabler-icons.ttf`) ship with the repo and are copied beside
+the built `.asi`. `sa_ui::Init()` loads them automatically when present; missing files are ignored
+and `kit::Icon` renders nothing (layout stays stable).
 
 ```cpp
-sa_ui::Theme theme = sa_ui::Theme::ZincDark();
-theme.fontHeader        = sa_ui::GameFontStyle::Pricedown;
-theme.fontLabel         = sa_ui::GameFontStyle::Menu;
-theme.fontSubtitle      = sa_ui::GameFontStyle::Subtitle;
-theme.fontStyledHeader  = sa_ui::GameFontStyle::Gothic;
-sa_ui::SetTheme(theme);
+using sa_ui::platform::Icon;
+using sa_ui::platform::IconSet;
+
+kit::Icon(Icon::Save).size(16.0f).build();                 // Lucide (default)
+kit::Icon(Icon::Search).size(14.0f).color(token::muted_foreground()).build();
+kit::Icon(Icon::Save).set(IconSet::Tabler).build();        // optional Tabler set
 ```
 
-| Role | `GameFontStyle` | Use |
-|---|---|---|
-| Display header | `Pricedown` | Major headings |
-| Label | `Menu` | Labels and control text |
-| Subtitle | `Subtitle` | Descriptions and captions |
-| Styled header | `Gothic` | Emphasized headings |
-
-### Measure & draw
-
-```cpp
-float w = 0.0f, h = 0.0f;
-sa_ui::FontManager::Measure("inter", "Spawn Infernus", &w, &h);
-
-sa_ui::FontManager::Draw(
-    "inter", "Vehicle Options",
-    CRect(100.0f, 100.0f, 300.0f, 120.0f),
-    sa_ui::GetTheme().foreground,
-    sa_ui::ALIGN_LEFT | DT_NOCLIP
-);
-```
-
-Font textures survive D3D9 device loss and reset — `d3dLostEvent` / `d3dResetEvent` are handled internally.
-
----
-
-## Images
-
-Images render textures already loaded in the current RenderWare TXD:
-
-```cpp
-sa_ui::ImageManager::LoadFromCurrentTxd("logo", "my_logo");
-sa_ui::Image("logo", CRect(100.0f, 100.0f, 260.0f, 160.0f),
-             CRGBA{255, 255, 255, 255}, sa_ui::ImageFit::Contain);
-```
-
-`ImageFit` supports `Stretch`, `Contain`, and `Cover`. Texture ownership is managed by `ImageManager` and released on `sa_ui::Shutdown()`.
-
----
-
-## Toasts
-
-```cpp
-sa_ui::Toast::Show("Saved", "Settings written to disk", sa_ui::ToastVariant::Success);
-```
-
-Toasts render in the top layer with a slide-in animation and auto-dismiss.
-
----
+- Glyphs are drawn through the wide `ID3DXFont` path (`FontManager::DrawGlyphW/MeasureGlyphW`), and
+  `core::Element::glyph(codepoint)` lets custom text nodes draw icon-font glyphs too.
+- `Theme::fontIcons` (`token::font::icons()`, default `"icons"`) selects the Lucide font ID.
+- Codepoints come from lucide-static 1.96.0 / @tabler/icons-webfont 3.63.0. Curated icon names:
+  `Icon::Check`, `ChevronDown/Up/Left/Right`, `X`, `Plus`, `Minus`, `Search`, `Settings`, `User`,
+  `Users`, `Heart`, `Star`, `Info`, `AlertTriangle`, `AlertCircle`, `CircleCheck`, `CircleX`,
+  `Trash`, `Save`, `Play`, `Pause`, `Volume`, `Gamepad`, `Keyboard`, `Mouse`, `Wifi`, `Battery`,
+  `Sun`, `Moon`, `Home`, `Menu`, `Grid`, `ArrowLeft/Right/Up/Down`, `Copy`, `Edit`, `Download`,
+  `Upload`, `Refresh`, `Filter`, `Sliders`, `List`, `MoreHorizontal`, `MoreVertical`, `Lock`,
+  `Unlock`, `Eye`, `EyeOff`, `Bell`, `Calendar`, `Clock`, `MapPin`, `Car`, `Shield`, `Sword`,
+  `Rocket`, `Zap`, `Terminal`, `Code`, `Folder`, `File`, `ExternalLink`, `Loader`.
 
 ## Input & Gamepad
 
-While the UI is open:
+While the UI is open the plugin hooks the window proc and suppresses game controls/camera look. Mouse: move/hover/click/wheel/drag. Keyboard/gamepad: D-pad/Left Stick/arrows move focus; Enter/Cross activates or enters edit mode; Left/Right adjusts sliders; L1/R1 moves focus; ESC/Circle closes overlays or editing; typing routes into the focused `input/textarea`.
 
-| Input | Action |
-|---|---|
-| Mouse | Move, hover, click, wheel, drag (sliders), text caret |
-| D-Pad / Left Stick / Up / Down | Cycle the focused widget (focus ring highlight) |
-| Enter / Cross / Circle | Activate a button, toggle a checkbox, enter widget edit mode |
-| Left / Right | Adjust a slider, step an `IndexSelect`, move a `RadioButton` |
-| L1 / R1 (LB / RB) | Switch the active tab |
-| Textarea | `Shift+Enter` inserts a newline, `Enter` commits |
+### Optional GInput integration
 
-Game controls are frozen while the menu is open (shooting, moving, camera, and the pause menu are suppressed). When the menu closes, the cursor is re-centered to prevent mouse-look snapping.
+[Silent's GInputSA](https://gtaforums.com/topic/787748-ginput/) is detected at runtime and compile time; nothing is required for vanilla builds.
 
----
+- Header detection: `platform/Gamepad.h` includes `<GInputAPI.h>` only when `__has_include` finds it. Add `C:\path\to\ginputAPI` as `GInputRoot` in the `.vcxproj` (or `/p:GInputRoot=...`, `SA_GINPUT_ROOT`) to enable it. Without it, prompts use vanilla labels.
+- Runtime detection: GInput is loaded lazily once `GInputSA.asi` is present in the process (safe with ASI load order, never in DllMain). `GInput_Release()` runs in `sa_ui::Shutdown()`.
+- Input polling stays on `CPad` + XInput fallback (GInput feeds `CPad`); GInput is used for glyphs/origin metadata only: `IsPadConnected()`, `HasPadInHands()`, `PlayStationButtons`.
+- Prompt labels switch per device: vanilla (`Enter`/`Esc`), Xbox (`A`/`B`/`LB`/`RB`), PlayStation (`Cross`/`Circle`/`L1`/`R1`). Keyboard/mouse activity or missing GInput falls back to vanilla.
 
-## Demo Project
+```cpp
+using sa_ui::platform::PadAction;
 
-`src/Main.cpp` is a standalone demo `.asi` that exercises every component. It opens with **F4** (dashboard) and **F5** (trainer menu).
+row.child(kit::PadPrompt(PadAction::Confirm).build());
+row.child(kit::PadHint(PadAction::Cancel, "Cancel").build());
+```
+
+## Demo
+
+`src/Main.cpp` is a standalone `.asi` (`F4` dashboard with Core/Controls/Forms/Overlays/Tokens/Icons tabs, `F5` trainer menu). It guards for SA 1.0 US, registers hooks with explicit IDs and exports `GtaMcpUnload()` for hot reload.
 
 ```powershell
 & "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" sa_ui.vcxproj /p:Configuration=Release /p:Platform=Win32
 ```
 
-Copy `bin\Release\sa_ui.asi` into your GTA San Andreas root directory and launch the game.
-
----
+Copy `bin\Release\sa_ui.asi` into the GTA SA directory.
 
 ## Repo Layout
 
 ```text
 sa_ui/
-├── include/sa_ui/       ; Header-only library (this is all you need to consume it)
-│   ├── sa_ui.h          ; Init / BeginFrame / EndFrame / Shutdown
-│   ├── Theme.h          ; Theme tokens & presets
-│   ├── Font.h           ; TTF/OTF + system font manager
-│   ├── Renderer.h       ; RwIm2D drawing primitives
-│   ├── Input.h          ; Mouse / keyboard / gamepad state
-│   ├── Image.h          ; TXD texture manager
-│   ├── Components.h     ; All widgets
-│   ├── Layout.h         ; Flex / Grid declarative layout
-│   └── Toast.h          ; Notification toasts
-├── src/Main.cpp         ; Demo plugin
-└── sa_ui.vcxproj        ; Demo project file
+├── PLAN.md
+├── fonts/                   ; lucide.ttf (ISC), tabler-icons.ttf (MIT) + licenses
+├── include/sa_ui/
+│   ├── sa_ui.h              ; Init / BeginFrame / EndFrame / Shutdown / umbrella include
+│   ├── platform/            ; Renderer, Font, Image, Input, Gamepad, Icons
+│   ├── token/               ; Theme, Token getters
+│   ├── core/                ; Types, Element, Layout, Draw, Runtime, Headless
+│   └── kit/                 ; Common, Basics, Icon, Prompts, Forms, Overlays, Navigation, Data
+├── src/Main.cpp             ; Demo plugin
+├── tests/shadow_sdf_check.cpp
+└── sa_ui.vcxproj
 ```
-
----
 
 ## Credits
 
-- **100% code generation**: LLM agents.
-- **SDK**: [Dryxio/plugin-sdk-sa](https://github.com/Dryxio/plugin-sdk-sa) by Dryxio and the Plugin-SDK community.
-- **Design language**: shadcn/ui and Tailwind CSS.
+- SDK: [Dryxio/plugin-sdk-sa](https://github.com/Dryxio/plugin-sdk-sa) and the Plugin-SDK community.
+- Design references: [GPUI](https://github.com/zed-industries/gpui), [Rune](https://github.com/anomalyco/rune), [shadcn/ui](https://ui.shadcn.com/docs/components), Tailwind CSS.
+- Icon fonts: [Lucide](https://lucide.dev) (ISC), [Tabler Icons](https://tabler.io/icons) (MIT).
