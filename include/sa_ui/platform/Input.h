@@ -246,6 +246,7 @@ public:
         keyRight     = CheckKeyJustDown(VK_RIGHT);
         keyUp        = CheckKeyJustDown(VK_UP);
         keyDown      = CheckKeyJustDown(VK_DOWN);
+        keyEscape    = keyEscape || CheckKeyJustDown(VK_ESCAPE);
         keyShift     = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
         // Controller / Gamepad navigation state polling (CPad 0 with direct XInput fallback)

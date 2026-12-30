@@ -3,6 +3,7 @@
 #include "Common.h"
 #include "Basics.h"
 #include "Icon.h"
+#include "Prompts.h"
 #include <functional>
 #include <string>
 #include <utility>
@@ -399,43 +400,210 @@ public:
 // -------------------------------------------------------------
 // Game-native trainer Menu / MenuItem
 // -------------------------------------------------------------
-/// Trainer menu row: label, value hint, divider, disabled state and press callback.
+/// Trainer menu row: action, toggle, list, slider or submenu entry.
 class MenuItem {
+public:
+    enum class RowKind { Action, Toggle, List, Slider, Submenu };
+
+private:
     std::string m_label;
     std::string m_value;
     std::string m_key;
+    std::string m_description;
     bool m_disabled{false};
     bool m_divider{false};
     bool m_selected{false};
+    RowKind m_kind{RowKind::Action};
+    bool* m_toggle{nullptr};
+    int* m_listIndex{nullptr};
+    std::vector<std::string> m_options;
+    float* m_sliderValue{nullptr};
+    float m_sliderMin{0.0f};
+    float m_sliderMax{1.0f};
+    float m_sliderStep{0.1f};
+    std::function<std::string(float)> m_sliderText;
     std::function<void()> m_onPress;
+    std::function<void()> m_onChange;
     std::vector<Element> m_controls;
+
 public:
-    explicit MenuItem(const char* label) : m_label(label ? label : "") {}
+    explicit MenuItem(const char* label = "") : m_label(label ? label : "") {}
     MenuItem& key(const char* k) { m_key = k ? k : ""; return *this; }
     MenuItem& value(const char* v) { m_value = v ? v : ""; return *this; }
+    MenuItem& description(const char* d) { m_description = d ? d : ""; return *this; }
     MenuItem& disabled(bool v = true) { m_disabled = v; return *this; }
     MenuItem& divider(bool v = true) { m_divider = v; return *this; }
     MenuItem& selected(bool v = true) { m_selected = v; return *this; }
     MenuItem& on_press(std::function<void()> fn) { m_onPress = std::move(fn); return *this; }
+    MenuItem& on_change(std::function<void()> fn) { m_onChange = std::move(fn); return *this; }
     MenuItem& control(Element e) { m_controls.push_back(std::move(e)); return *this; }
 
+    // Toggle row: shows a checkbox; Select or Left/Right flips the bool.
+    MenuItem& toggle(bool* value, std::function<void()> onChange = nullptr) {
+        m_kind = RowKind::Toggle;
+        m_toggle = value;
+        m_onChange = std::move(onChange);
+        return *this;
+    }
+    // List row: shows "< option >"; Left/Right or Select cycles the int index.
+    MenuItem& list(int* index, std::vector<std::string> options, std::function<void()> onChange = nullptr) {
+        m_kind = RowKind::List;
+        m_listIndex = index;
+        m_options = std::move(options);
+        m_onChange = std::move(onChange);
+        return *this;
+    }
+    // Slider row: shows a bar and formatted value; Left/Right steps the float.
+    MenuItem& slider(float* value, float minValue, float maxValue, float step,
+        std::function<void()> onChange = nullptr, std::function<std::string(float)> valueText = nullptr) {
+        m_kind = RowKind::Slider;
+        m_sliderValue = value;
+        m_sliderMin = minValue;
+        m_sliderMax = maxValue;
+        m_sliderStep = step;
+        m_onChange = std::move(onChange);
+        m_sliderText = std::move(valueText);
+        return *this;
+    }
+    // Submenu row: shows a ">" arrow; Select opens the submenu via onOpen.
+    MenuItem& submenu(std::function<void()> onOpen) {
+        m_kind = RowKind::Submenu;
+        m_onPress = std::move(onOpen);
+        return *this;
+    }
+
+    std::string resolved_key() const {
+        return m_key.empty() ? LabelKey("menuitem", m_label.c_str()) : m_key;
+    }
+    const std::string& description_text() const { return m_description; }
+
     Element build() const {
-        const std::string key = m_key.empty() ? LabelKey("menuitem", m_label.c_str()) : m_key;
-        Element row = core::div().key(key)
+        const std::string key = resolved_key();
+        Element row = core::div().key(key.c_str())
             .flex_row().items_center().justify_between().gap(token::space::_3())
             .h(34.0f).px(token::space::_3())
-            .bg(m_selected ? token::accent() : token::with_alpha(token::background(), 0))
-            .color(m_selected ? token::accent_foreground() : token::foreground())
+            .color(m_disabled ? token::muted_foreground() : token::foreground())
             .hover_bg(token::accent()).hover_fg(token::accent_foreground())
-            .focus_bg(token::accent()).focus_ring(token::ring(), 2.0f)
+            .focus_bg(token::primary()).focus_fg(token::primary_foreground())
+            .focus_ring(token::ring(), 2.0f)
             .focusable(!m_disabled);
+        if (m_selected) row.bg(token::accent()).color(token::accent_foreground());
         if (m_disabled) row.disable(true).opacity(0.45f);
-        else if (m_onPress) row.on_press(m_onPress);
-        row.child(core::text(m_label).flex_1().truncate().text_size(token::text::sm()).color(m_disabled ? token::muted_foreground() : token::foreground()));
+
+        Element labelEl = core::text(m_label).flex_1().truncate().text_size(token::text::base());
+        if (m_kind == RowKind::Toggle) labelEl.mr(28.0f);
+        row.child(std::move(labelEl));
+
         for (const auto& c : m_controls) row.child(c);
-        if (!m_value.empty()) {
-            row.child(core::text(m_value).text_size(token::text::xs()).color(token::muted_foreground()));
+
+        switch (m_kind) {
+        case RowKind::Toggle: {
+            const bool enabled = m_toggle && *m_toggle;
+            row.paint([enabled](const core::Rect& rc, const core::InteractionState& st) {
+                const CRGBA col = st.focused ? token::primary_foreground() : token::foreground();
+                const core::Rect box{rc.right - 18.0f, rc.centerY() - 9.0f, rc.right, rc.centerY() + 9.0f};
+                core::draw::RoundedBorder(box, col, 2.0f, 1.0f);
+                if (enabled) core::draw::Checkmark(box, col, 2.0f);
+            });
+            if (!m_disabled) {
+                bool* value = m_toggle;
+                auto change = m_onChange;
+                row.on_press([value, change]() {
+                    if (!value) return;
+                    *value = !*value;
+                    if (change) change();
+                });
+                row.on_adjust([value, change](float) {
+                    if (!value) return;
+                    *value = !*value;
+                    if (change) change();
+                });
+            }
+            break;
         }
+        case RowKind::List: {
+            const int count = static_cast<int>(m_options.size());
+            const int selected = (m_listIndex && count > 0) ? ((*m_listIndex % count) + count) % count : 0;
+            const std::string text = count > 0 ? m_options[static_cast<size_t>(selected)] : std::string();
+            Element cluster = core::div().flex_row().items_center().gap(token::space::_2()).shrink(0.0f);
+            cluster.child(Icon(platform::Icon::ChevronLeft).size(12.0f).build());
+            cluster.child(core::text(text).text_size(token::text::sm()).opacity(0.85f));
+            cluster.child(Icon(platform::Icon::ChevronRight).size(12.0f).build());
+            row.child(std::move(cluster));
+            if (!m_disabled && count > 0) {
+                int* index = m_listIndex;
+                auto change = m_onChange;
+                auto step = [index, count, change](int delta) {
+                    if (!index) return;
+                    *index = ((*index + delta) % count + count) % count;
+                    if (change) change();
+                };
+                row.on_adjust([step](float dir) { step(dir > 0.0f ? 1 : -1); });
+                row.on_press([step]() { step(1); });
+            }
+            break;
+        }
+        case RowKind::Slider: {
+            const float range = m_sliderMax - m_sliderMin;
+            const float raw = m_sliderValue ? *m_sliderValue : m_sliderMin;
+            const float value = (std::max)(m_sliderMin, (std::min)(m_sliderMax, raw));
+            const float ratio = range > 0.0001f ? (value - m_sliderMin) / range : 0.0f;
+            std::string valueText;
+            if (m_sliderText) {
+                valueText = m_sliderText(value);
+            } else {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%.2f", value);
+                valueText = buf;
+            }
+            // Right cluster reserves an 80px bar area and a 52px value box.
+            Element cluster = core::div().flex_row().items_center().gap(token::space::_2()).shrink(0.0f);
+            cluster.child(core::div().size(80.0f, 6.0f));
+            cluster.child(core::div().w(52.0f).flex_row().justify_end()
+                .child(core::text(valueText).text_size(token::text::sm()).opacity(0.85f)));
+            row.child(std::move(cluster));
+            float* valuePtr = m_sliderValue;
+            const float minV = m_sliderMin;
+            const float maxV = m_sliderMax;
+            const float stepV = m_sliderStep;
+            const float r = ratio;
+            row.paint([r](const core::Rect& rc, const core::InteractionState& st) {
+                const CRGBA col = st.focused ? token::primary_foreground() : token::foreground();
+                const float barRight = rc.right - 52.0f - token::space::_2();
+                const float barLeft = barRight - 80.0f;
+                const float y0 = rc.centerY() - 3.0f;
+                core::draw::RoundedRect(core::Rect{barLeft, y0, barRight, y0 + 6.0f}, token::with_alpha(col, 70), 3.0f);
+                if (r > 0.0f) {
+                    core::draw::RoundedRect(core::Rect{barLeft, y0, barLeft + 80.0f * r, y0 + 6.0f}, col, 3.0f);
+                }
+            });
+            if (!m_disabled && valuePtr && stepV > 0.0f) {
+                auto change = m_onChange;
+                row.on_adjust([valuePtr, minV, maxV, stepV, change](float dir) {
+                    const float next = *valuePtr + (dir > 0.0f ? stepV : -stepV);
+                    *valuePtr = (std::max)(minV, (std::min)(maxV, next));
+                    if (change) change();
+                });
+            }
+            break;
+        }
+        case RowKind::Submenu: {
+            Element cluster = core::div().flex_row().items_center().gap(token::space::_2()).shrink(0.0f);
+            if (!m_value.empty()) cluster.child(core::text(m_value).text_size(token::text::sm()).opacity(0.85f));
+            cluster.child(Icon(platform::Icon::ChevronRight).size(12.0f).build());
+            row.child(std::move(cluster));
+            if (!m_disabled && m_onPress) row.on_press(m_onPress);
+            break;
+        }
+        default: {
+            if (!m_value.empty()) {
+                row.child(core::text(m_value).text_size(token::text::xs()).opacity(0.85f));
+            }
+            if (!m_disabled && m_onPress) row.on_press(m_onPress);
+            break;
+        }
+        }
+
         if (!m_divider) return row;
 
         Element wrap = core::div().flex_col().w_full();
@@ -445,8 +613,15 @@ public:
     }
 };
 
-/// Gamepad-friendly vertical trainer menu with auto-scroll, banner, subtitle and footer.
+/// Gamepad-friendly vertical trainer menu with banner, subtitle, scrollable rows,
+/// item counter and an optional footer (focused row description + control hints).
 class Menu {
+    struct Entry {
+        bool isDef{false};
+        MenuItem def;
+        Element el;
+    };
+
     float m_width{380.0f};
     float m_marginX{40.0f};
     float m_marginY{40.0f};
@@ -456,7 +631,8 @@ class Menu {
     std::string m_key;
     CRGBA m_bannerColor{0, 0, 0, 0};
     core::Placement m_position{core::Placement::TopStart};
-    std::vector<Element> m_items;
+    bool m_footer{false};
+    std::vector<Entry> m_entries;
 
 public:
     Menu(float width = 380.0f, int maxVisible = 8) : m_width(width), m_maxVisible(maxVisible) {}
@@ -468,15 +644,30 @@ public:
     Menu& subtitle(const char* s) { m_subtitle = s ? s : ""; return *this; }
     Menu& banner(CRGBA color) { m_bannerColor = color; return *this; }
     Menu& position(core::Placement p) { m_position = p; return *this; }
-    Menu& item(Element e) { m_items.push_back(std::move(e)); return *this; }
+    Menu& footer(bool v = true) { m_footer = v; return *this; }
+    Menu& item(Element e) {
+        Entry entry;
+        entry.el = std::move(e);
+        m_entries.push_back(std::move(entry));
+        return *this;
+    }
+    Menu& item(MenuItem item) {
+        Entry entry;
+        entry.isDef = true;
+        entry.def = std::move(item);
+        m_entries.push_back(std::move(entry));
+        return *this;
+    }
 
     Element build() const {
         const float screenW = static_cast<float>(RsGlobal.maximumWidth);
         const float screenH = static_cast<float>(RsGlobal.maximumHeight);
         const float headerH = m_title.empty() ? 0.0f : 46.0f;
-        const float subtitleH = m_subtitle.empty() ? 0.0f : 26.0f;
-        const float listH = static_cast<float>(m_maxVisible) * 34.0f + 8.0f;
-        const float totalH = (std::min)(screenH - m_marginY * 2.0f, headerH + subtitleH + listH);
+        const float subtitleH = (!m_subtitle.empty() || m_footer) ? 26.0f : 0.0f;
+        const float footerH = m_footer ? 72.0f : 0.0f;
+        const int visibleRows = (std::max)(1, (std::min)(m_maxVisible, static_cast<int>(m_entries.size())));
+        const float listH = static_cast<float>(visibleRows) * 34.0f + 8.0f;
+        const float totalH = (std::min)(screenH - m_marginY * 2.0f, headerH + subtitleH + listH + footerH);
 
         float x = m_marginX;
         float y = m_marginY;
@@ -488,7 +679,8 @@ public:
         default: break;
         }
 
-        Element root = core::div().key(m_key.empty() ? "trainer:menu" : m_key)
+        const std::string baseKey = m_key.empty() ? "trainer:menu" : m_key;
+        Element root = core::div().key(baseKey.c_str())
             .absolute(x, y).w(m_width).h(totalH)
             .flex_col().bg(token::card()).color(token::card_foreground())
             .border(1, token::border()).rounded(token::radius::lg()).shadow(token::shadow::lg())
@@ -497,21 +689,61 @@ public:
         if (!m_title.empty()) {
             Element header = core::div().flex_row().items_center().h(headerH).px(token::space::_4())
                 .bg(m_bannerColor.a > 0 ? m_bannerColor : token::card());
-            header.child(core::text(m_title).font(token::font::heading()).text_size(token::text::lg()).color(token::card_foreground()));
-            root.child(header);
+            header.child(core::text(m_title).font(token::font::heading()).text_size(token::text::lg()).weight(600).color(token::card_foreground()));
+            root.child(std::move(header));
         }
-        if (!m_subtitle.empty()) {
-            Element sub = core::div().flex_row().items_center().h(subtitleH).px(token::space::_4()).bg(token::muted());
-            sub.child(core::text(m_subtitle).text_size(token::text::xs()).color(token::muted_foreground()));
-            root.child(sub);
-        }
-        Element list = core::div().key((m_key.empty() ? std::string("trainer:menu") : m_key) + ":list")
+
+        const unsigned int focusedId = core::Runtime::Get().FocusedId();
+        int focusedIndex = -1;
+        std::string focusedDescription;
+        Element list = core::div().key((baseKey + ":list").c_str())
             .flex_col().scroll_y().flex_1().min_h(0.0f).p(token::space::_1());
-        for (const auto& it : m_items) list.child(it);
-        root.child(list);
+        for (size_t i = 0; i < m_entries.size(); ++i) {
+            const Entry& entry = m_entries[i];
+            Element row = entry.isDef ? entry.def.build() : entry.el;
+            if (entry.isDef && core::HashKey(entry.def.resolved_key()) == focusedId) {
+                focusedIndex = static_cast<int>(i);
+                focusedDescription = entry.def.description_text();
+            }
+            list.child(std::move(row));
+        }
+        if (focusedIndex < 0 && !m_entries.empty()) {
+            focusedIndex = 0;
+            if (m_entries[0].isDef) focusedDescription = m_entries[0].def.description_text();
+        }
+        const int total = static_cast<int>(m_entries.size());
+
+        if (!m_subtitle.empty() || m_footer) {
+            Element sub = core::div().flex_row().items_center().justify_between().h(subtitleH)
+                .px(token::space::_4()).bg(token::muted());
+            sub.child(core::text(m_subtitle).text_size(token::text::xs()).color(token::muted_foreground()));
+            if (m_footer && total > 0) {
+                const std::string counter = std::to_string(focusedIndex + 1) + " / " + std::to_string(total);
+                sub.child(core::text(counter).text_size(token::text::xs()).color(token::muted_foreground()));
+            }
+            root.child(std::move(sub));
+        }
+
+        root.child(std::move(list));
+
+        if (m_footer) {
+            Element descBox = core::div().w_full().h(44.0f).px(token::space::_4()).py(token::space::_2())
+                .bg(token::background()).border(1, token::border());
+            if (!focusedDescription.empty()) {
+                descBox.child(core::text(focusedDescription).text_size(token::text::sm()).color(token::foreground()).wrap());
+            }
+            root.child(std::move(descBox));
+
+            Element hints = core::div().flex_row().items_center().gap(token::space::_3())
+                .px(token::space::_4()).h(28.0f);
+            hints.child(PadHint(PadAction::Confirm, "Select").build());
+            hints.child(PadHint(PadAction::Cancel, "Back").build());
+            hints.child(PadHint(PadAction::AdjustLeft, "Change").build());
+            root.child(std::move(hints));
+        }
+
         return root;
     }
 };
-
 } // namespace kit
 } // namespace sa_ui

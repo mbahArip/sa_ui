@@ -226,6 +226,39 @@ struct Theme {
         t.chart5 = CRGBA{180, 0, 255, 255};
         return t;
     }
+
+    // Menyoo-style GTA V menu preset: square corners, translucent black panels,
+    // white selected row with black text.
+    static Theme GtaV() {
+        Theme t;
+        t.background = CRGBA{0, 0, 0, 190};
+        t.foreground = CRGBA{255, 255, 255, 255};
+        t.card = CRGBA{12, 12, 12, 235};
+        t.cardForeground = CRGBA{255, 255, 255, 255};
+        t.popover = CRGBA{12, 12, 12, 245};
+        t.popoverForeground = CRGBA{255, 255, 255, 255};
+        t.primary = CRGBA{255, 255, 255, 255};
+        t.primaryForeground = CRGBA{0, 0, 0, 255};
+        t.secondary = CRGBA{38, 38, 38, 255};
+        t.secondaryForeground = CRGBA{255, 255, 255, 255};
+        t.muted = CRGBA{24, 24, 24, 255};
+        t.mutedForeground = CRGBA{185, 185, 185, 255};
+        t.accent = CRGBA{58, 58, 58, 255};
+        t.accentForeground = CRGBA{255, 255, 255, 255};
+        t.destructive = CRGBA{224, 49, 49, 255};
+        t.destructiveForeground = CRGBA{255, 255, 255, 255};
+        t.success = CRGBA{34, 197, 94, 255};
+        t.warning = CRGBA{255, 184, 0, 255};
+        t.border = CRGBA{36, 36, 36, 255};
+        t.input = CRGBA{36, 36, 36, 255};
+        t.ring = CRGBA{255, 255, 255, 255};
+        t.radius = 0.0f;
+        t.textBase = 16;
+        t.textSm = 14;
+        t.backdropOverlayCol = CRGBA{0, 0, 0, 90};
+        t.slowTimeWhenOpen = false;
+        return t;
+    }
 };
 
 inline Theme currentTheme = Theme::ZincDark();

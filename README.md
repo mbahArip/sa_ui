@@ -83,6 +83,15 @@ Overlays, Tokens, Icons tabs) and `F5` for the trainer menu.
 Copy `bin\Release\sa_ui.asi` and the `bin\Release\fonts` folder into your GTA San Andreas
 directory, next to `gta_sa.exe`.
 
+## Examples
+
+- [Cheat Menu](examples/cheat-menu/README.md): a Menyoo-style trainer built on the `GtaV`
+  theme, with toggle, list, slider and submenu rows, a description footer with control
+  hints, keyboard and gamepad controls, and working player, vehicle, weapon, teleport and
+  world cheats.
+
+![Cheat menu example](examples/cheat-menu/screenshots/vehicle.jpg)
+
 ## Documentation
 
 | Doc | Covers |
@@ -93,6 +102,7 @@ directory, next to `gta_sa.exe`.
 | [docs/theming.md](docs/theming.md) | Tokens, presets, overrides and `ThemeScope` |
 | [docs/input.md](docs/input.md) | Mouse, keyboard and gamepad bindings, GInput integration |
 | [docs/licenses.md](docs/licenses.md) | Third-party font and icon licenses |
+| [Cheat Menu example](examples/cheat-menu/README.md) | Full trainer: `Menu` rows, `GtaV` theme, gamepad and cheats |
 
 ## License and credits
 

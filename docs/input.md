@@ -28,6 +28,34 @@ Focus order, modal focus traps and scroll-into-view behaviour are described in
 [core.md](core.md#runtime). Pointer position is available as `core::MouseX()` and
 `core::MouseY()`.
 
+## Trainer menu navigation
+
+`kit::Menu` and `kit::MenuItem` use the same unified navigation state, so arrow keys and a
+gamepad move focus identically:
+
+- `Enter` and Cross / A trigger row actions, flip toggles and open submenus.
+- Left / Right on a focused list, slider or toggle calls `on_adjust` from the runtime, so
+  values change with the arrows, D-pad or left stick.
+- `navCancel` (Esc or Circle) is the standard Back button. Overlays and editors consume it
+  first; a trainer can also check `platform::Input::keyBackspace` for a keyboard-friendly
+  Back alternative, as the cheat menu example does.
+- Focus is restored by key: when a submenu rebuild replaces the focused row, the runtime
+  moves focus to the first focusable element of the new page.
+
+To open a trainer from the gamepad, edge-detect `platform::Input::padState.Select` in
+`drawHudEvent` next to `BeginFrame`. `padState` is refreshed from `CPad` by
+`platform::Input::Update` on every frame, even while the UI is closed, so the cached state
+from the previous frame is enough for edge detection:
+
+```cpp
+const bool padSelect = sa_ui::platform::Input::padState.Select != 0;
+if (padSelect && !padSelectDown) menuOpen = !menuOpen;
+padSelectDown = padSelect;
+```
+
+Keep a keyboard binding next to it (for example `KeyPressed(VK_F1)` edge-detected in
+`gameProcessEvent`) so every action stays reachable without a controller.
+
 ## Gamepad and XInput
 
 Gamepad polling reads `CPad` and falls back to a direct XInput query when `CPad` reports no

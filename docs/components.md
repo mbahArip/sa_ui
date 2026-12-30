@@ -94,9 +94,20 @@ Screenshots below show the demo plugin in GTA San Andreas.
   horizontal links with an active index.
 - **Sidebar**: `Sidebar("key").width(240).child(SidebarItem("Home").selected().on_press(fn).build())`.
 - **SidebarItem**: label, `.selected()`, `.disabled()`, `.on_press()`.
-- **Menu** / **MenuItem**: `Menu(width, maxVisible).key(k).title("TRAINER").subtitle("...").banner(color).position(Placement::TopEnd).margin(x, y).item(MenuItem("Label").value(">").on_press(fn).build())`
-  — gamepad-friendly trainer menu with auto-scroll, banner and subtitle. `MenuItem` also has
-  `.divider()`, `.selected()`, `.disabled()`, `.control(Element)`.
+- **Menu** / **MenuItem**: `Menu(width, maxVisible).key(k).title("TRAINER").subtitle("...").banner(color).footer().position(Placement::TopEnd).margin(x, y)`
+  — gamepad-friendly trainer menu with banner, subtitle, auto-scroll and focus inversion
+  (`focus_bg` / `focus_fg`). Rows are `MenuItem` builders (or plain `Element`s):
+  - Action: `.on_press(fn)`, optional `.value(...)` on the right.
+  - Toggle: `.toggle(&bool, onChange)` shows a checkbox; Confirm or Left/Right flips it.
+  - List: `.list(&index, {"A", "B"}, onChange)` shows `< option >`; Confirm cycles forward,
+    Left/Right steps either way.
+  - Slider: `.slider(&float, min, max, step, onChange, format)` draws a bar and formatted
+    value; Left/Right steps it.
+  - Submenu: `.submenu(fn)` shows a chevron and calls `fn` on Confirm.
+  - Each row can set `.description("...")`, `.disabled()`, `.divider()`, `.control(Element)`.
+  - `.footer()` adds the focused row description, `PadHint` control chips and an `N / M`
+    item counter. See [../examples/cheat-menu](../examples/cheat-menu/README.md) for a full
+    trainer.
 
 ## Data
 

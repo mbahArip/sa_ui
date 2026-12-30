@@ -43,7 +43,10 @@ For one subtree, use `ThemeScope`:
 ## Presets
 
 `Theme::ZincDark()` (default), `ZincLight()`, `SlateDark()`, `NeutralDark()`,
-`Cyberpunk()`.
+`Cyberpunk()`, `GtaV()`.
+
+`GtaV()` is a Menyoo-style preset: square corners, translucent black panels and a white
+selected row with black text (`primary` white, `primaryForeground` black).
 
 ![Theme tokens and presets in the demo](images/tokens.png)
 

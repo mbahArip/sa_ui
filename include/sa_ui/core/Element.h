@@ -290,6 +290,7 @@ struct Element {
     Element& focus_border(CRGBA c) { focusStyle.borderColor = c; return *this; }
     Element& focus_border_width(float v) { focusStyle.borderWidth = v; return *this; }
     Element& focus_bg(CRGBA c) { focusStyle.background = c; return *this; }
+    Element& focus_fg(CRGBA c) { focusStyle.textColor = c; return *this; }
     // Focus ring: sets focus border color and width (default 2px).
     Element& focus_ring(CRGBA c, float width = 2.0f) {
         focusStyle.borderColor = c;
