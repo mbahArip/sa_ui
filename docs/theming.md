@@ -1,23 +1,20 @@
 # Theming
 
-Every visual value in `sa_ui` comes from `sa_ui::Theme`. `token::` getters read the active
-theme at call time, so one `SetTheme()` call updates core defaults and kit components
-together.
+`sa_ui::Theme` holds the shared visual tokens. `token::` getters read the active theme at call
+time, so one `SetTheme()` call updates core defaults and kit components together.
 
-![Theme tokens and presets in the demo](images/tokens.png)
-
-## Overriding tokens
+## Override tokens
 
 ```cpp
 sa_ui::Theme t = sa_ui::Theme::ZincDark();
 t.radius = 10.0f;                       // derives sm/md/lg/xl/2xl/3xl/4xl
 t.primary = CRGBA{16, 185, 129, 255};
-t.space[4] = 10.0f;                     // space_2 (index map below)
+t.space[4] = 10.0f;                     // space[4] is token::space::_2()
 t.textBase = 16;
 sa_ui::SetTheme(t);
 ```
 
-For a subtree, use `ThemeScope`:
+For one subtree, use `ThemeScope`:
 
 ```cpp
 {
@@ -47,6 +44,8 @@ For a subtree, use `ThemeScope`:
 
 `Theme::ZincDark()` (default), `ZincLight()`, `SlateDark()`, `NeutralDark()`,
 `Cyberpunk()`.
+
+![Theme tokens and presets in the demo](images/tokens.png)
 
 ## Token getters
 

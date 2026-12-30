@@ -1,14 +1,51 @@
 # Core elements, layout and runtime
 
-`sa_ui::core` is the unstyled layer. Every element is a value-type builder
-(`core::div()...`); call `.render()` on each root between `sa_ui::BeginFrame` and
-`sa_ui::EndFrame`. `.render()` moves the tree into the frame, so don't use the element
-after that.
-
-Core elements paint nothing you didn't ask for: no background, border, radius, shadow or
-padding. Text color falls back to the inherited color, then `token::foreground()`.
+`sa_ui::core` is the unstyled layer. Elements paint nothing you did not set: no background,
+border, radius, shadow or padding. Text color falls back to the inherited color, then
+`token::foreground()`. Every element is a value-type builder (`core::div()...`); call
+`.render()` on each root between `sa_ui::BeginFrame` and `sa_ui::EndFrame`. `.render()` moves
+the tree into the frame, so do not use the element after calling it.
 
 ![Core primitives in the demo](images/core.png)
+
+## Build and render a screen
+
+1. Call `sa_ui::Init(theme)` once from `initRwEvent`.
+2. In `drawHudEvent`, call `sa_ui::BeginFrame(open)`.
+3. Build your element trees and call `.render()` on each root.
+4. Call `sa_ui::EndFrame(open)`.
+
+```cpp
+Events::initRwEvent += [] { sa_ui::Init(sa_ui::Theme::ZincDark()); };
+
+Events::drawHudEvent += [] {
+    const bool open = true;
+    sa_ui::BeginFrame(open);
+    if (open) {
+        core::div().size_full().p(60.0f).flex_row().items_start()
+            .child(core::text("Hello").color(token::foreground()))
+            .render();
+    }
+    sa_ui::EndFrame(open);
+};
+```
+
+## Lifecycle
+
+| Event | Call | Notes |
+|---|---|---|
+| `initRwEvent` | `sa_ui::Init(theme)` | Applies the theme; starts the renderer, input hooks, default font stack and bundled icon fonts. |
+| `drawHudEvent` | `sa_ui::BeginFrame(open)` → build and `.render()` → `sa_ui::EndFrame(open)` | Submits trees for layout and paint. |
+| `shutdownRwEvent` | `sa_ui::Shutdown()` | Restores time scale, cancels font downloads, frees resources and removes hooks. |
+
+`BeginFrame` lazily calls `Init(GetTheme())` if `Init` has not run in this module, so a
+hot-reloaded plugin still works. It polls pending font downloads, updates input, applies the
+theme's time-scale setting on open/close, recenters the cursor on close, and draws the
+backdrop overlay when open.
+
+`EndFrame` builds toasts, lays out submitted roots and overlays, processes editing and
+navigation input, updates interaction state, invokes press callbacks, paints, flushes native
+CFont text, and draws the cursor.
 
 ## Factories
 
@@ -42,7 +79,8 @@ padding. Text color falls back to the inherited color, then `token::foreground()
   the parent. `.w_full()`, `.h_full()`, `.size_full()` set fill. Min/max:
   `.min_w()`, `.max_w()`, `.min_h()`, `.max_h()`.
 - Flex: `.grow(v)`, `.shrink(v)`, `.basis(v)`, `.flex_1()` (grow + shrink + basis 0 + min 0).
-- Spacing: `.gap(v)`, `.p/px/py/pt/pr/pb/pl(v)`, `.m/mx/my/mt/mr/mb/ml(v)`, `.p(Edges)`.
+- Spacing: `.gap(v)`, `.p/px/py/pt/pr/pb/pl(v)`, `.m/mx/my/mt/mr/mb/ml(v)`, `.p(Edges)`,
+  `.m(Edges)`.
 - Position: `.relative()`, `.absolute()`, `.absolute(left, top)`, `.top/right/bottom/left(v)`.
   Absolute children position against the parent's padding box.
 - `.hidden()`, `.shown(bool)` — `display: none`; skipped by layout and focus.
@@ -64,7 +102,7 @@ padding. Text color falls back to the inherited color, then `token::foreground()
   `DT_END_ELLIPSIS`, so no ellipsis character is drawn.
 - `.weight(100..900)`, `.bold()` (700), `.italic(bool)`. Default is weight 400, upright.
   Source Sans Pro snaps to its available weights (200/300/400/600/700/900). Native CFont
-  text ignores weight and italic.
+  text ignores weight and italic. See [fonts.md](fonts.md).
 - `.glyph(wchar_t)` — one icon-font codepoint through the wide D3DX path.
 - `.game_font(GameFontStyle)` / `.native()` — force GTA CFont; `.custom()` — force D3DX.
 
@@ -114,19 +152,16 @@ Visual overrides applied in order base → hover → active → focus. They neve
 
 ## Runtime
 
-`core::Runtime` drives each frame between `BeginFrame` and `EndFrame`:
+`core::Runtime` drives each frame between `BeginFrame` and `EndFrame`. It resolves element
+ids, lays out roots and overlays, handles editing, mouse and navigation input, updates
+interaction state, runs press callbacks and paints. Input bindings are listed in
+[input.md](input.md).
 
-- Layout → navigation → hover/press → paint → cursor.
-- Focus order is tree traversal; modal overlays restrict focus to their subtree; open
+- Focus order is tree traversal. Modal overlays restrict focus to their subtree; open
   anchored overlays keep arrow navigation inside their items.
-- Keyboard/gamepad: D-pad/arrows move focus; Enter/Cross activates or starts editing;
-  Left/Right adjusts focused `on_adjust` controls; L1/R1 jumps focus; Esc/Circle closes
-  overlays or cancels editing; wheel scrolls the hovered `.scroll_y()` ancestor and focused
-  items scroll into view.
 - State store: `core::state::GetBool/SetBool/GetFloat/SetFloat/GetInt/SetInt/ToggleBool(key, ...)`.
 - `core::Runtime::Get().RectOfKey(key, rect)` — previous frame's rect for a key.
 - `core::Runtime::Get().RequestFocus(key)` — move roving focus.
-- `core::MouseX()`, `core::MouseY()` — pointer position.
 
 ## Headless helpers
 
