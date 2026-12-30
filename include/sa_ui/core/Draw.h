@@ -79,19 +79,19 @@ inline void ChevronIcon(float cx, float cy, float size, Chevron dir, CRGBA col, 
     platform::Renderer::DrawChevron(CVector2D{cx, cy}, size, d, col, thickness);
 }
 
-inline float MeasureText(const std::string& fontId, int fontSize, const char* text, float maxWidth = 0.0f, bool wrap = false, float* outH = nullptr) {
+inline float MeasureText(const std::string& fontId, int fontSize, const char* text, float maxWidth = 0.0f, bool wrap = false, float* outH = nullptr, int weight = 0, bool italic = false) {
     float w = 0.0f, h = 0.0f;
-    platform::FontManager::MeasureSized(fontId, fontSize, text ? text : "", &w, &h, maxWidth, wrap);
+    platform::FontManager::MeasureSized(fontId, fontSize, text ? text : "", &w, &h, maxWidth, wrap, weight, italic);
     if (outH) *outH = h;
     return w;
 }
 
-inline void Text(const core::Rect& rc, const char* text, const std::string& fontId, int fontSize, CRGBA col, unsigned flags = TextLeft, float opacity = 1.0f) {
+inline void Text(const core::Rect& rc, const char* text, const std::string& fontId, int fontSize, CRGBA col, unsigned flags = TextLeft, float opacity = 1.0f, int weight = 0, bool italic = false) {
     if (rc.empty() || !text || !text[0] || col.a == 0) return;
     // ID3DXFont rejects DT_NOPREFIX / DT_END_ELLIPSIS (draws nothing), so keep
     // them out of the D3DX9 path; the rect still clips via DT_NOCLIP being unset.
     const unsigned safeFlags = flags & ~static_cast<unsigned>(DT_NOPREFIX | DT_END_ELLIPSIS);
-    platform::FontManager::DrawSized(fontId, fontSize, text, rc.toCRect(), Premultiply(col, opacity), safeFlags);
+    platform::FontManager::DrawSized(fontId, fontSize, text, rc.toCRect(), Premultiply(col, opacity), safeFlags, weight, italic);
 }
 
 // Draw a single wide glyph (icon-font codepoint) centered/positioned in rc.

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Common.h"
 #include "../platform/Icons.h"
@@ -13,6 +13,7 @@ namespace kit {
 //
 //   kit::Icon(platform::Icon::Save).size(16.0f).build()
 //   kit::Icon(platform::Icon::Save).set(platform::IconSet::Tabler).build()
+/// Fluent builder for an icon-font glyph. Use kit::Icon(platform::Icon) to start.
 class IconView {
     platform::Icon m_icon;
     platform::IconSet m_set{platform::IconSet::Lucide};
@@ -46,6 +47,7 @@ public:
     }
 };
 
+/// Creates an icon view for a curated platform::Icon codepoint.
 inline IconView Icon(platform::Icon icon) {
     return IconView(icon);
 }

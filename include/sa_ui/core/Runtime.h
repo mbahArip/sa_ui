@@ -699,7 +699,7 @@ private:
         return nullptr;
     }
 
-    static void CaretPosition(const std::string& fontId, int fontSize, const std::string& text, int caret, float maxWidth, bool wrap, int& outLine, float& outX) {
+    static void CaretPosition(const std::string& fontId, int fontSize, const std::string& text, int caret, float maxWidth, bool wrap, int& outLine, float& outX, int weight = 0, bool italic = false) {
         if (caret < 0) caret = 0;
         if (caret > static_cast<int>(text.size())) caret = static_cast<int>(text.size());
         const std::string visible = text.substr(0, static_cast<size_t>(caret));
@@ -714,7 +714,7 @@ private:
             if (wrap && maxWidth > 0.0f && i > lineStart) {
                 std::string seg = visible.substr(lineStart, i - lineStart + 1);
                 float w = 0.0f;
-                platform::FontManager::MeasureSized(fontId, fontSize, seg.c_str(), &w, nullptr, 0.0f, false);
+                platform::FontManager::MeasureSized(fontId, fontSize, seg.c_str(), &w, nullptr, 0.0f, false, weight, italic);
                 if (w > maxWidth) {
                     ++line;
                     lineStart = i;
@@ -724,7 +724,7 @@ private:
         std::string tail = visible.substr(lineStart);
         float w = 0.0f;
         if (!tail.empty()) {
-            platform::FontManager::MeasureSized(fontId, fontSize, tail.c_str(), &w, nullptr, 0.0f, false);
+            platform::FontManager::MeasureSized(fontId, fontSize, tail.c_str(), &w, nullptr, 0.0f, false, weight, italic);
         }
         outLine = line;
         outX = w;
@@ -795,7 +795,8 @@ private:
     void PaintInput(Element& e, const Visual& v, const Rect& content) {
         const std::string& fontId = layout::EffectiveFont(e);
         const int fontSize = layout::EffectiveFontSize(e);
-        const float lh = layout::LineHeight(fontId, fontSize);
+        const int fontWeight = layout::EffectiveFontWeight(e);
+        const float lh = layout::LineHeight(fontId, fontSize, fontWeight, e.style.italic);
 
         const char* raw = e.editBuffer ? e.editBuffer : "";
         std::string displayed;
@@ -814,18 +815,18 @@ private:
             // Single line, vertically centered.
             if (empty && !e.placeholderText.empty()) {
                 draw::Text(textRc, e.placeholderText.c_str(), fontId, fontSize, token::muted_foreground(),
-                    draw::TextLeft | draw::TextVCenter | draw::TextEllipsis, v.opacity);
+                    draw::TextLeft | draw::TextVCenter | draw::TextEllipsis, v.opacity, fontWeight, e.style.italic);
             } else if (!empty) {
                 draw::Text(textRc, displayed.c_str(), fontId, fontSize, textCol,
-                    draw::TextLeft | draw::TextVCenter | draw::TextEllipsis, v.opacity);
+                    draw::TextLeft | draw::TextVCenter | draw::TextEllipsis, v.opacity, fontWeight, e.style.italic);
             }
         } else {
             if (empty && !e.placeholderText.empty()) {
                 draw::Text(textRc, e.placeholderText.c_str(), fontId, fontSize, token::muted_foreground(),
-                    draw::TextLeft | draw::TextWrap, v.opacity);
+                    draw::TextLeft | draw::TextWrap, v.opacity, fontWeight, e.style.italic);
             } else if (!empty) {
                 draw::Text(textRc, displayed.c_str(), fontId, fontSize, textCol,
-                    draw::TextLeft | draw::TextWrap, v.opacity);
+                    draw::TextLeft | draw::TextWrap, v.opacity, fontWeight, e.style.italic);
             }
         }
 
@@ -835,7 +836,7 @@ private:
             if (it != m_caret.end()) caret = it->second;
             int caretLine = 0;
             float caretX = 0.0f;
-            CaretPosition(fontId, fontSize, e.multiline ? raw : displayed, caret, content.width(), e.multiline, caretLine, caretX);
+            CaretPosition(fontId, fontSize, e.multiline ? raw : displayed, caret, content.width(), e.multiline, caretLine, caretX, fontWeight, e.style.italic);
             float cx = content.left + caretX + 1.0f;
             float cy = e.multiline ? (content.top + static_cast<float>(caretLine) * lh) : (content.top + (content.height() - lh) * 0.5f);
             if (cx > content.right - 2.0f) cx = content.right - 2.0f;
@@ -879,6 +880,7 @@ private:
         if (e.kind == Kind::Text) {
             const std::string& fontId = layout::EffectiveFont(e);
             const int fontSize = layout::EffectiveFontSize(e);
+            const int fontWeight = layout::EffectiveFontWeight(e);
             if (e.glyphCodepoint != 0) {
                 unsigned glyphFlags = draw::TextCenter | draw::TextVCenter;
                 draw::Glyph(contentClamped, e.glyphCodepoint, fontId, fontSize, v.textColor, glyphFlags, opacity);
@@ -895,7 +897,7 @@ private:
                 else if (e.style.textAlign == TextAlign::Right) flags = draw::TextRight;
                 if (e.style.wrapText) flags |= draw::TextWrap;
                 if (e.style.truncate) flags |= draw::TextEllipsis | DT_SINGLELINE;
-                draw::Text(contentClamped, e.text.c_str(), fontId, fontSize, v.textColor, flags, opacity);
+                draw::Text(contentClamped, e.text.c_str(), fontId, fontSize, v.textColor, flags, opacity, fontWeight, e.style.italic);
             }
         } else if (e.kind == Kind::Image) {
             CRGBA tint = e.imageTint;

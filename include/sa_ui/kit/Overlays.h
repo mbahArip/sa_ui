@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Common.h"
 #include "Basics.h"
@@ -15,6 +15,7 @@ namespace kit {
 // -------------------------------------------------------------
 // Dialog / AlertDialog
 // -------------------------------------------------------------
+/// Modal dialog bound to a bool open flag; optional title, description, content and footer.
 class Dialog {
     bool* m_open;
     std::string m_key;
@@ -106,6 +107,7 @@ public:
     }
 };
 
+/// Confirmation dialog variant (same API as Dialog, alert styling).
 class AlertDialog {
     Dialog m_inner;
 public:
@@ -122,6 +124,7 @@ public:
 // -------------------------------------------------------------
 // Popover / HoverCard / Tooltip
 // -------------------------------------------------------------
+/// Anchored non-modal panel bound to a bool open flag and trigger key.
 class Popover {
     bool* m_open;
     std::string m_key;
@@ -152,6 +155,7 @@ public:
     }
 };
 
+/// Anchored card shown while the trigger key is hovered.
 class HoverCard {
     std::string m_key;
     float m_width{280.0f};
@@ -181,6 +185,7 @@ public:
     }
 };
 
+/// Small hover/focus hint anchored to a trigger key.
 class Tooltip {
     std::string m_key;
     std::string m_text;
@@ -205,6 +210,7 @@ public:
 // -------------------------------------------------------------
 // DropdownMenu / ContextMenu (keyed menu lists)
 // -------------------------------------------------------------
+/// One action-menu entry: label, optional shortcut hint and select callback.
 struct MenuAction {
     std::string label;
     std::string shortcut;
@@ -238,6 +244,7 @@ inline Element BuildMenuItems(const std::string& keyPrefix, const std::vector<Me
     return col;
 }
 
+/// Anchored action menu bound to a bool open flag and trigger key.
 class DropdownMenu {
     bool* m_open;
     std::string m_key;
@@ -275,6 +282,7 @@ public:
     }
 };
 
+/// Action menu opened at an explicit screen position.
 class ContextMenu {
     bool* m_open;
     std::string m_key;
@@ -312,6 +320,7 @@ public:
 // -------------------------------------------------------------
 // Sheet / Drawer (edge-docked modal panels)
 // -------------------------------------------------------------
+/// Edge-docked modal panel (side + size).
 class Sheet {
     bool* m_open;
     std::string m_key;
@@ -358,6 +367,7 @@ public:
     }
 };
 
+/// Side drawer built on the same modal panel behaviour as Sheet.
 class Drawer {
     Sheet m_inner;
 public:
@@ -372,6 +382,7 @@ public:
 // -------------------------------------------------------------
 // Toast
 // -------------------------------------------------------------
+/// Toast visual variants.
 enum class ToastVariant { Default, Success, Warning, Destructive };
 
 struct ToastItem {
@@ -383,6 +394,7 @@ struct ToastItem {
     unsigned int durationMs{3500};
 };
 
+/// Transient notifications. Show() queues one (max 4); the stack renders in EndFrame.
 class Toast {
 public:
     static std::vector<ToastItem>& Items() {

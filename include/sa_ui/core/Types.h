@@ -16,6 +16,7 @@ struct Rect {
     float top{0.0f};
     float right{0.0f};
     float bottom{0.0f};
+    // Screen-pixel rectangle (left/top/right/bottom). Used for layout and paint rects.
 
     float width() const { return right - left; }
     float height() const { return bottom - top; }
@@ -49,6 +50,7 @@ struct Rect {
     static Rect fromCRect(const CRect& r) { return Rect{r.left, r.top, r.right, r.bottom}; }
 };
 
+// Per-edge pixel insets for padding and margin.
 struct Edges {
     float left{0.0f};
     float top{0.0f};
@@ -58,6 +60,8 @@ struct Edges {
     static Edges xy(float x, float y) { return Edges{x, y, x, y}; }
 };
 
+// Layout enums. Style defaults: Display::Flex, FlexDirection::Column,
+// FlexWrap::NoWrap, Justify::Start, Align::Stretch, Position::Relative.
 enum class Display { Flex, None };
 enum class FlexDirection { Row, Column };
 enum class FlexWrap { NoWrap, Wrap };
@@ -70,6 +74,7 @@ enum class TextAlign { Left, Center, Right };
 // Auto: custom ID3DXFont first, CFont fallback. Custom/Native force the backend.
 enum class TextSource { Auto, Custom, Native };
 
+// Overlay anchor placement relative to the anchor element or screen edge.
 enum class Placement {
     Top, Bottom, Left, Right,
     TopStart, TopEnd, BottomStart, BottomEnd,
@@ -77,6 +82,7 @@ enum class Placement {
     Center
 };
 
+// Interaction flags for the current frame, exposed to paint() callbacks.
 struct InteractionState {
     bool hovered{false};
     bool pressed{false};
@@ -135,6 +141,8 @@ struct Style {
     CRGBA textColor{0, 0, 0, 0};
     int fontSize{0}; // 0 resolves to token::text::base()
     std::string fontId; // empty resolves to token::font::body()
+    int fontWeight{0}; // 0 resolves to the loaded font's base weight (regular = 400)
+    bool italic{false};
     TextAlign textAlign{TextAlign::Left};
     TextSource textSource{TextSource::Auto};
     platform::GameFontStyle gameFont{platform::GameFontStyle::Menu}; // used when textSource == Native

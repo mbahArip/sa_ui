@@ -99,8 +99,63 @@ private:
         255, 255, 0, 0
     };
 
+    alignas(4) static inline const BYTE kRoundShaderCode[] = {
+        0, 2, 255, 255, 254, 255, 42, 0, 67, 84, 65, 66, 28, 0, 0, 0,
+        121, 0, 0, 0, 0, 2, 255, 255, 3, 0, 0, 0, 28, 0, 0, 0,
+        0, 1, 0, 0, 114, 0, 0, 0, 88, 0, 0, 0, 2, 0, 0, 0,
+        1, 0, 2, 0, 92, 0, 0, 0, 0, 0, 0, 0, 108, 0, 0, 0,
+        2, 0, 1, 0, 1, 0, 6, 0, 92, 0, 0, 0, 0, 0, 0, 0,
+        111, 0, 0, 0, 2, 0, 2, 0, 1, 0, 10, 0, 92, 0, 0, 0,
+        0, 0, 0, 0, 99, 48, 0, 171, 1, 0, 3, 0, 1, 0, 4, 0,
+        1, 0, 0, 0, 0, 0, 0, 0, 99, 49, 0, 99, 50, 0, 112, 115,
+        95, 50, 95, 48, 0, 77, 105, 99, 114, 111, 115, 111, 102, 116, 32, 40,
+        82, 41, 32, 72, 76, 83, 76, 32, 83, 104, 97, 100, 101, 114, 32, 67,
+        111, 109, 112, 105, 108, 101, 114, 32, 49, 48, 46, 49, 0, 171, 171, 171,
+        81, 0, 0, 5, 3, 0, 15, 160, 0, 0, 0, 0, 0, 0, 0, 63,
+        0, 0, 0, 0, 0, 0, 0, 0, 31, 0, 0, 2, 0, 0, 0, 128,
+        0, 0, 3, 176, 2, 0, 0, 3, 0, 0, 8, 128, 1, 0, 85, 161,
+        1, 0, 0, 160, 11, 0, 0, 3, 1, 0, 8, 128, 0, 0, 255, 128,
+        3, 0, 0, 160, 1, 0, 0, 2, 0, 0, 3, 128, 1, 0, 228, 160,
+        2, 0, 0, 3, 1, 0, 1, 128, 0, 0, 85, 129, 0, 0, 170, 160,
+        2, 0, 0, 3, 1, 0, 2, 128, 0, 0, 85, 129, 0, 0, 255, 160,
+        10, 0, 0, 3, 0, 0, 2, 128, 1, 0, 85, 128, 1, 0, 0, 128,
+        10, 0, 0, 3, 2, 0, 8, 128, 0, 0, 85, 128, 1, 0, 255, 128,
+        2, 0, 0, 3, 0, 0, 6, 128, 1, 0, 210, 128, 2, 0, 255, 129,
+        2, 0, 0, 3, 1, 0, 3, 128, 0, 0, 228, 176, 0, 0, 228, 161,
+        35, 0, 0, 2, 1, 0, 3, 128, 1, 0, 228, 128, 2, 0, 0, 3,
+        0, 0, 6, 128, 0, 0, 228, 129, 1, 0, 210, 128, 11, 0, 0, 3,
+        2, 0, 3, 128, 0, 0, 201, 128, 3, 0, 0, 160, 11, 0, 0, 3,
+        1, 0, 4, 128, 0, 0, 85, 128, 0, 0, 170, 128, 10, 0, 0, 3,
+        0, 0, 2, 128, 1, 0, 170, 128, 3, 0, 0, 160, 90, 0, 0, 4,
+        0, 0, 4, 128, 2, 0, 228, 128, 2, 0, 228, 128, 3, 0, 0, 160,
+        7, 0, 0, 2, 0, 0, 4, 128, 0, 0, 170, 128, 6, 0, 0, 2,
+        0, 0, 4, 128, 0, 0, 170, 128, 2, 0, 0, 3, 0, 0, 2, 128,
+        0, 0, 85, 128, 0, 0, 170, 128, 2, 0, 0, 3, 0, 0, 2, 128,
+        2, 0, 255, 129, 0, 0, 85, 128, 2, 0, 0, 3, 0, 0, 18, 128,
+        0, 0, 85, 129, 3, 0, 85, 160, 2, 0, 0, 3, 2, 0, 1, 128,
+        0, 0, 0, 129, 0, 0, 170, 160, 2, 0, 0, 3, 2, 0, 2, 128,
+        0, 0, 0, 129, 0, 0, 255, 160, 2, 0, 0, 3, 0, 0, 5, 128,
+        1, 0, 201, 128, 2, 0, 201, 129, 11, 0, 0, 3, 1, 0, 3, 128,
+        0, 0, 210, 128, 3, 0, 0, 160, 11, 0, 0, 3, 1, 0, 4, 128,
+        0, 0, 170, 128, 0, 0, 0, 128, 10, 0, 0, 3, 0, 0, 1, 128,
+        1, 0, 170, 128, 3, 0, 0, 160, 90, 0, 0, 4, 0, 0, 4, 128,
+        1, 0, 228, 128, 1, 0, 228, 128, 3, 0, 0, 160, 7, 0, 0, 2,
+        0, 0, 4, 128, 0, 0, 170, 128, 6, 0, 0, 2, 0, 0, 4, 128,
+        0, 0, 170, 128, 2, 0, 0, 3, 0, 0, 1, 128, 0, 0, 0, 128,
+        0, 0, 170, 128, 2, 0, 0, 3, 0, 0, 1, 128, 0, 0, 0, 128,
+        1, 0, 0, 161, 2, 0, 0, 3, 0, 0, 17, 128, 0, 0, 0, 129,
+        3, 0, 85, 160, 2, 0, 0, 3, 0, 0, 2, 128, 0, 0, 85, 129,
+        0, 0, 0, 128, 88, 0, 0, 4, 0, 0, 1, 128, 1, 0, 85, 161,
+        0, 0, 0, 128, 0, 0, 85, 128, 5, 0, 0, 3, 0, 0, 8, 128,
+        0, 0, 0, 128, 2, 0, 255, 160, 1, 0, 0, 2, 0, 0, 7, 128,
+        2, 0, 228, 160, 1, 0, 0, 2, 0, 8, 15, 128, 0, 0, 228, 128,
+        255, 255, 0, 0,
+    };
+
     static inline IDirect3DPixelShader9* m_shadowShader = nullptr;
     static inline bool m_shadowShaderUnavailable = false;
+    static inline IDirect3DPixelShader9* m_roundShader = nullptr;
+    static inline bool m_roundShaderUnavailable = false;
 
     static void ReleaseShadowShader() {
         if (m_shadowShader) {
@@ -108,6 +163,11 @@ private:
             m_shadowShader = nullptr;
         }
         m_shadowShaderUnavailable = false;
+        if (m_roundShader) {
+            m_roundShader->Release();
+            m_roundShader = nullptr;
+        }
+        m_roundShaderUnavailable = false;
     }
 
     // Lazy per-device creation; retried after a device reset.
@@ -119,6 +179,48 @@ private:
             m_shadowShaderUnavailable = true;
         }
         return m_shadowShader;
+    }
+
+    // ps_2_0 rounded rect fill/border SDF shader:
+    //   c0: boxCenter.xy, halfSize.xy
+    //   c1: radius, thickness (0 = fill), 0, 0
+    //   c2: color.rgb, color.a
+    static IDirect3DPixelShader9* GetRoundShader(IDirect3DDevice9* dev) {
+        if (m_roundShader) return m_roundShader;
+        if (m_roundShaderUnavailable || !dev) return nullptr;
+        if (FAILED(dev->CreatePixelShader(reinterpret_cast<const DWORD*>(kRoundShaderCode), &m_roundShader))) {
+            m_roundShader = nullptr;
+            m_roundShaderUnavailable = true;
+        }
+        return m_roundShader;
+    }
+
+    // Analytical rounded-rect quad; 1px SDF coverage gives clean edges at any
+    // radius without polygon segment aliasing or per-side coverage differences.
+    static void DrawRoundQuad(CRect rect, CRGBA col, float radius, float thickness, IDirect3DPixelShader9* shader) {
+        const float w = rect.right - rect.left;
+        const float h = rect.bottom - rect.top;
+        const float z = RwIm2DGetNearScreenZ();
+        const float rhw = 1.0f / (z > 0.0f ? z : 1.0f);
+
+        const ShadowVertex verts[4] = {
+            { rect.left,  rect.top,    z, rhw, rect.left,  rect.top    },
+            { rect.right, rect.top,    z, rhw, rect.right, rect.top    },
+            { rect.left,  rect.bottom, z, rhw, rect.left,  rect.bottom },
+            { rect.right, rect.bottom, z, rhw, rect.right, rect.bottom },
+        };
+        const float constants[12] = {
+            rect.left + w * 0.5f, rect.top + h * 0.5f, w * 0.5f, h * 0.5f,
+            radius, thickness, 0.0f, 0.0f,
+            col.r / 255.0f, col.g / 255.0f, col.b / 255.0f, col.a / 255.0f,
+        };
+
+        RwD3D9SetVertexShader(nullptr);
+        RwD3D9SetFVF(kShadowFvf);
+        RwD3D9SetPixelShader(shader);
+        RwD3D9SetPixelShaderConstant(0, constants, 3);
+        RwD3D9DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(ShadowVertex));
+        RwD3D9SetPixelShader(nullptr);
     }
 
     static void SetVertex(RwIm2DVertex& v, float x, float y, const CRGBA& col) {
@@ -183,20 +285,30 @@ public:
         DrawRect(CRect(rect.right - thickness, rect.top + thickness, rect.right, rect.bottom - thickness), col);
     }
 
-    // Single-pass convex polygon TRIFAN rounded rectangle (zero seams, supports alpha blending)
-    static void DrawRoundedRect(CRect rect, CRGBA col, float radius, int segments = 6) {
-        if (radius <= 1.0f) {
+    // Rounded filled rect: analytical SDF shader when available (smooth 1px AA
+    // on all sides/corners), otherwise adaptive-segment TRIFAN fallback.
+    static void DrawRoundedRect(CRect rect, CRGBA col, float radius, int segments = 0) {
+        const float w = rect.right - rect.left;
+        const float h = rect.bottom - rect.top;
+        if (w <= 0.0f || h <= 0.0f || col.a == 0) return;
+        if (radius <= 0.0f) {
             DrawRect(rect, col);
             return;
         }
 
-        segments = (std::max)(1, segments);
-
-        float w = rect.right - rect.left;
-        float h = rect.bottom - rect.top;
         radius = (std::min)({radius, w * 0.5f, h * 0.5f});
-
         PrepareRenderState();
+
+        IDirect3DDevice9* dev = reinterpret_cast<IDirect3DDevice9*>(GetD3DDevice());
+        if (IDirect3DPixelShader9* shader = GetRoundShader(dev)) {
+            DrawRoundQuad(rect, col, radius, 0.0f, shader);
+            return;
+        }
+
+        if (segments <= 0) {
+            segments = (std::max)(4, (std::min)(24, static_cast<int>(std::ceil(radius * 1.5f))));
+        }
+        segments = (std::max)(1, segments);
 
         std::vector<RwIm2DVertex> verts;
         verts.reserve(segments * 4 + 3);
@@ -230,22 +342,32 @@ public:
         RwIm2DRenderPrimitive(rwPRIMTYPETRIFAN, verts.data(), static_cast<int32_t>(verts.size()));
     }
 
-    // Single-pass continuous TRISTRIP ribbon rounded border (clean corners, zero gap)
-    static void DrawRoundedBorder(CRect rect, CRGBA col, float radius, float thickness = 1.0f, int segments = 6) {
-        if (radius <= 1.0f) {
+    // Rounded border: SDF shader (outer coverage - inner coverage gives a smooth
+    // 1px-feathered ring), otherwise adaptive continuous TRISTRIP fallback.
+    static void DrawRoundedBorder(CRect rect, CRGBA col, float radius, float thickness = 1.0f, int segments = 0) {
+        const float w = rect.right - rect.left;
+        const float h = rect.bottom - rect.top;
+        if (w <= 0.0f || h <= 0.0f || col.a == 0 || thickness <= 0.0f) return;
+        if (radius <= 0.0f) {
             DrawBorder(rect, col, thickness);
             return;
         }
 
-        segments = (std::max)(1, segments);
-        thickness = (std::max)(0.0f, thickness);
-
-        float w = rect.right - rect.left;
-        float h = rect.bottom - rect.top;
         radius = (std::min)({radius, w * 0.5f, h * 0.5f});
-        float innerRadius = (std::max)(0.0f, radius - thickness);
-
+        thickness = (std::min)(thickness, (std::min)(w * 0.5f, h * 0.5f));
         PrepareRenderState();
+
+        IDirect3DDevice9* dev = reinterpret_cast<IDirect3DDevice9*>(GetD3DDevice());
+        if (IDirect3DPixelShader9* shader = GetRoundShader(dev)) {
+            DrawRoundQuad(rect, col, radius, thickness, shader);
+            return;
+        }
+
+        if (segments <= 0) {
+            segments = (std::max)(4, (std::min)(24, static_cast<int>(std::ceil(radius * 1.5f))));
+        }
+        segments = (std::max)(1, segments);
+        float innerRadius = (std::max)(0.0f, radius - thickness);
 
         std::vector<RwIm2DVertex> verts;
         verts.reserve((segments * 4 + 5) * 2);

@@ -19,6 +19,7 @@ inline Element Pressable(Element content, std::function<void()> onPress, bool di
 }
 
 // Open/close state machine for disclosure widgets (Accordion, Collapsible).
+// Wraps a caller-owned bool; toggle()/set() mutate it directly.
 struct Disclosure {
     bool* open{nullptr};
     explicit Disclosure(bool* value) : open(value) {}
@@ -42,7 +43,8 @@ struct Dismiss {
     }
 };
 
-// Submit-on-Enter / default-action scope used by kit Form/Field wrappers.
+// Reserved: submit-on-Enter scope marker. No runtime behaviour yet; the kit
+// wraps forms without relying on it.
 struct FormScope {
     std::string key;
     std::function<void()> onSubmit;

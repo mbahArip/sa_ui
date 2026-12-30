@@ -14,10 +14,21 @@
 
 No AI components, no brand themes bundled.
 
+## Documentation
+
+| Doc | Covers |
+|---|---|
+| [docs/core.md](docs/core.md) | Element builder, layout rules, overlays, runtime and headless helpers |
+| [docs/components.md](docs/components.md) | Every kit component with demo screenshots |
+| [docs/fonts.md](docs/fonts.md) | Default font stack, Google Fonts, weight/italic, native CFont text |
+| [docs/theming.md](docs/theming.md) | Token table, presets, overrides and `ThemeScope` |
+
+The README below is the quick start and reference summary; the docs folder has the details.
+
 ## Requirements
 
 - GTA SA 1.0 US, [Dryxio/plugin-sdk-sa](https://github.com/Dryxio/plugin-sdk-sa), Visual Studio 2022/2026, Win32 x86, C++20 (`/std:c++latest`).
-- Link: `gdi32.lib`, `user32.lib`, `d3dx9.lib`, `Plugin.lib`.
+- Link: `gdi32.lib`, `user32.lib`, `d3dx9.lib`, `Plugin.lib` (`wininet.lib` is pulled automatically by `platform/Font.h` pragma for Google Fonts downloads).
 
 ## Installation
 
@@ -48,8 +59,9 @@ class MyModPlugin {
 public:
     MyModPlugin() {
         Events::initRwEvent += [] {
+            // Loads the default font stack (Source Sans Pro from cache/Google Fonts
+            // with Segoe UI -> Arial -> CFont fallback) plus renderer/fonts/input.
             sa_ui::Init(sa_ui::Theme::ZincDark());
-            sa_ui::platform::FontManager::LoadSystem("default", "Segoe UI", 16, FW_SEMIBOLD);
         };
 
         Events::gameProcessEvent += [this] {
@@ -93,13 +105,15 @@ public:
 
 ## Core (HTML-like, unstyled)
 
+Full builder reference: [docs/core.md](docs/core.md).
+
 Core elements paint **nothing** they were not explicitly told to paint: no default background, border, radius, shadow or padding. Text/caret defaults resolve from the active theme tokens.
 
 | Primitive | HTML analog | Notes |
 |---|---|---|
 | `core::div()` | `<div>` | Block/flex column container |
 | `core::span()` | `<span>` | Inline row container (also text shorthand `core::span("text")`) |
-| `core::text("...")` | text run | Single styled run, `.wrap()`, `.truncate()` |
+| `core::text("...")` | text run | Single styled run, `.wrap()`, `.truncate()`, `.weight()`, `.bold()`, `.italic()` |
 | `core::native_text("...", style)` | text run | GTA `CFont` text: `Pricedown`, `Menu` (default), `Subtitle`, `Gothic` |
 | `core::image("id", fit)` | `<img>` | TXD texture with `Stretch/Contain/Cover` |
 | `core::input(buf, size)` | `<input>` | Single-line edit: caret, selection, typing, gamepad Enter to edit |
@@ -126,7 +140,7 @@ core::div()
     .render();
 ```
 
-Supported: `flex_row/flex_col`, `flex_wrap/no_wrap` (row wrap; column wrap is unsupported), `gap`, `justify_*`, `items_*`, `self_*`, `w/h/min_w/max_w/min_h/max_h`, `w_full/h_full/size_full`, `grow/shrink/basis/flex_1`, `p/px/py/pt/pr/pb/pl`, `m/mx/my/mt/mr/mb/ml`, `absolute/top/right/bottom/left/z`, `hidden()`, `clip()`, `scroll_y()`, visual props (`bg`, `border`, `border_color`, `rounded`, `shadow`, `opacity`), interaction props (`focusable`, `disable`, `on_press`, `on_hover`, `on_change`, `on_drag`, `on_adjust`, `hover_*`, `active_*`, `focus_*`, state patches `hover_bg`, `active_bg`, `focus_ring`, ...), and overlay config (`anchor`, `place`, `as_modal`, `dismiss_outside`, `dismiss_escape`, `match_anchor_width`, `on_dismiss`).
+Supported: `flex_row/flex_col`, `flex_wrap/no_wrap` (row wrap; column wrap is unsupported), `gap`, `justify_*`, `items_*`, `self_*`, `w/h/min_w/max_w/min_h/max_h`, `w_full/h_full/size_full`, `grow/shrink/basis/flex_1`, `p/px/py/pt/pr/pb/pl`, `m/mx/my/mt/mr/mb/ml`, `absolute/top/right/bottom/left/z`, `hidden()`, `clip()`, `scroll_y()`, visual props (`bg`, `border`, `border_color`, `rounded`, `shadow`, `opacity`), text weight/style (`.weight(100..900)`, `.bold()`, `.italic()`), interaction props (`focusable`, `disable`, `on_press`, `on_hover`, `on_change`, `on_drag`, `on_adjust`, `hover_*`, `active_*`, `focus_*`, state patches `hover_bg`, `active_bg`, `focus_ring`, ...), and overlay config (`anchor`, `place`, `as_modal`, `dismiss_outside`, `dismiss_escape`, `match_anchor_width`, `on_dismiss`).
 
 Keys: `.key("stable-id")` keeps focus/scroll/state stable across frames. Auto IDs are derived from tree position when omitted.
 
@@ -142,6 +156,8 @@ Keys: `.key("stable-id")` keeps focus/scroll/state stable across frames. Auto ID
 - `core::Runtime::Get().RectOfKey("key", rect)` exposes the previous frame's rect.
 
 ## Tokens — every token overridable
+
+Full token reference: [docs/theming.md](docs/theming.md).
 
 `sa_ui::Theme` holds every token; `token::` getters read the active theme at call time, so one change affects core defaults and kit components together.
 
@@ -177,7 +193,7 @@ Scoped override:
 | Radius | `radius` → `none/sm(0.6)/md(0.8)/lg(1.0)/xl(1.4)/2xl(1.8)/3xl(2.2)/4xl(2.6)/full` |
 | Spacing | `space[19]` (`_0,_0_5,_1,_1_5,_2,_2_5,_3,_3_5,_4,_5,_6,_7,_8,_9,_10,_12,_14,_16,_20`) + `unit(n)` |
 | Shadow | `shadowSm/Md/Lg/Xl` (`blur`, `offsetY`, `color`) |
-| Typography | `fontDefault/Heading/Mono`, `fontHeader/Label/Subtitle/StyledHeader`, `textXs/Sm/Base/Lg/Xl/Xl2` |
+| Typography | `fontDefault/Heading/Mono/Icons`, `fontHeader/Label/Subtitle/StyledHeader`, `textXs/Sm/Base/Lg/Xl/Xl2` |
 | Motion | `motionFast/Normal/Slow` (ms) |
 | Behaviour | `slowTimeWhenOpen`, `timeScaleOnOpen`, `showBackdropOverlay`, `backdropOverlayCol`, `useGameDefaultCursor` |
 
@@ -185,7 +201,7 @@ Presets: `Theme::ZincDark()`, `ZincLight()`, `SlateDark()`, `NeutralDark()`, `Cy
 
 ## Kit components
 
-All kit components are value builders ending in `.build()` and render through core + tokens only.
+All kit components are value builders ending in `.build()` and render through core + tokens only. Full component reference with screenshots: [docs/components.md](docs/components.md).
 
 **Basics** (`kit/Basics.h`): `Button` (Default/Destructive/Outline/Secondary/Ghost/Link × Default/Xs/Sm/Lg/Icon/IconXs/IconSm/IconLg, loading, disabled, prefix/suffix, `ButtonGroup`), `Badge`, `Label`, `Kbd`, `Code`, `Separator`, `Skeleton`, `Spinner`, `Progress`, `Avatar`, `Card` (+`CardTitle`/`CardDescription`), `Alert`, `AspectRatio`, `Empty`, `Item`, typography `H1–H4/P/Lead/Muted/Small/Code/Kbd`.
 
@@ -195,7 +211,7 @@ All kit components are value builders ending in `.build()` and render through co
 
 **Forms** (`kit/Forms.h`): `Input`, `Textarea`, `Field`, `InputGroup`, `Checkbox`, `Switch`, `RadioGroup`, `Toggle`, `ToggleGroup`, `Slider` (range/percent/step), `Select`, `NativeSelect`, `Combobox`, `InputOTP`.
 
-**Overlays** (`kit/Overlays.h`): `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `ContextMenu`, `HoverCard`, `Tooltip`, `Sheet`, `Drawer`, `Toast`/`Toaster`.
+**Overlays** (`kit/Overlays.h`): `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu`, `ContextMenu`, `HoverCard`, `Tooltip`, `Sheet`, `Drawer`, `Toast` (`Toast::Show(...)` queues one; `EndFrame` renders the stack).
 
 **Navigation** (`kit/Navigation.h`): `Tabs`, `Collapsible`, `Accordion`, `Breadcrumb`, `Pagination`, `Menubar`, `NavigationMenu`, `Sidebar`/`SidebarItem`, trainer `Menu`/`MenuItem` (auto-scroll, banner, footer, D-pad focus).
 
@@ -205,13 +221,56 @@ Every interactive element is focusable via keyboard/gamepad and exposes hover/ac
 
 ## Fonts & Images
 
-- `sa_ui::platform::FontManager::LoadSystem(id, face, height, weight)` / `LoadFromFile(...)`; falls back to native GTA `CFont` roles.
-- `ID3DXFont` creation requests `CLEARTYPE_QUALITY` with `ANTIALIASED_QUALITY` fallback so custom/system text stays smooth at UI sizes.
+- **Default font stack**: `sa_ui::Init()` calls `FontManager::LoadDefaultFont()`, which uses Source Sans Pro (Google Fonts, SIL OFL) and caches the 12 static TTFs (weights 200/300/400/600/700/900 × upright/italic) in `%LOCALAPPDATA%\sa_ui\fonts\google\sourcesanspro`. Missing files download in a background thread on first run; the game renders with the system fallback meanwhile and swaps in Source Sans Pro once ready. If the cache is unavailable, fallback order is `Segoe UI` → `Arial` → native GTA `CFont`.
+- **Weight & italic**: `core::text("...").weight(600)` / `.bold()` / `.italic()` (also `.weight()` on inputs). Default is regular 400, upright. Source Sans Pro snaps requested weights to its nearest available weight (e.g. 800 → 700); other loaded faces pass the weight/italic directly to `D3DXCreateFont`. Native `CFont` text ignores weight/italic.
+- `sa_ui::platform::FontManager::LoadSystem(id, face, height, weight, italic)` / `LoadFromFile(...)` for extra fonts; falls back to native GTA `CFont` roles.
+- **Google Fonts support**: any family in the [`google/fonts` `ofl/` folder](https://github.com/google/fonts/tree/main/ofl) can be downloaded on demand by folder slug — see below and [docs/fonts.md](docs/fonts.md).
+- **Text AA**: D3DX fonts are created at 2× height and drawn through a shared `ID3DXSprite` scaled 0.5× with bilinear filtering (2×2 supersampling), giving smooth grayscale AA like `native_text`; `CLEARTYPE_QUALITY` is used for glyph atlases (reliable AA in D3D9). Layout/measurement divide the 2× metrics back to logical pixels.
+- **Rounded shape AA**: `Renderer::DrawRoundedRect` / `DrawRoundedBorder` use an analytical SDF pixel shader (`ps_2_0`) with 1px coverage AA on all sides/corners, falling back to adaptive-segment polygons if the shader is unavailable.
 - `sa_ui::platform::FontManager::SetUseCustomFont(false)` to force native fonts.
 - Native GTA text in elements: `core::native_text("HEADER", platform::GameFontStyle::Pricedown)` (default `Menu`), or `.native()` / `.custom()` to force a backend, `.game_font(style)` to force CFont with a style. Native text is measured and drawn through `CFont` with per-style scale calibration so it matches GameFontStyle heights; colors/opacity/wrap/align follow the normal element props. Custom/system fonts stay on `core::text(...)`.
 - `sa_ui::platform::ImageManager::LoadFromCurrentTxd("logo", "my_logo")` then `core::image("logo", platform::ImageFit::Contain)`.
-- Sizing: `FontManager::DrawSized/MeasureSized` create per-height fonts on demand from the base font face.
+- Sizing: `FontManager::DrawSized/MeasureSized` create per-height/weight/italic fonts on demand from the base font face.
 - `sa_ui::BeginFrame()` lazily initializes the library if `Init()` has not run in this module (e.g. after a hot reload), so UI still comes up with the default theme.
+
+### Google Fonts (slug-based)
+
+`FontManager::LoadGoogleFamily(slug, fontId, faces, height, faceOverride, commit)` loads a family from
+`https://github.com/google/fonts/tree/main/ofl/<slug>` using the **folder slug** (e.g. `lato`,
+`sourcesanspro`, `abel`). Only the requested weights/styles are downloaded.
+
+```cpp
+using sa_ui::platform::FontManager;
+using sa_ui::platform::GoogleFontRequest;
+
+// Request Regular, Bold and Italic from ofl/lato:
+bool ready = FontManager::LoadGoogleFamily(
+    "lato",                              // ofl/ folder slug
+    "display",                           // sa_ui font id
+    {{400, false}, {700, false}, {400, true}},
+    16);                                 // base pixel height
+
+core::text("Hello").font("display").weight(700);
+core::text("Hello").font("display").italic();
+```
+
+- **Pinned commit**: downloads use a pinned `google/fonts` commit (`kGoogleFontsCommit`) for
+  reproducible URLs. Pass a commit hash or `"main"` as the last argument to override.
+- **Cache**: `%LOCALAPPDATA%\sa_ui\fonts\google\<slug>\` stores `METADATA-<commit>.pb` and the
+  downloaded TTFs. Cache hits load synchronously with no network; missing files download in a
+  background thread while text falls back to the default font, then swap in on the game thread.
+  Once a `fontId` is loaded, further `LoadGoogleFamily` calls with that id are no-ops.
+- **Faces**: `METADATA.pb` maps requested weights/styles to files; the exact GDI family string is
+  read from each TTF's `name` table (legacy family + subfamily), so weights in separate families
+  (e.g. Source Sans Pro SemiBold) resolve correctly. `faceOverride` forces a specific face string.
+- **Missing weights** snap to the nearest requested/available face in the same style. Requested
+  weights that are not downloaded resolve to the nearest downloaded face.
+- **Variable fonts** (single file with `[wght]` in the filename, e.g. `inter`, `roboto`) render the
+  default instance only; `.weight()` cannot select variable axes. Static families give full
+  weight support.
+- Invalid slugs / missing `METADATA.pb` / failed downloads leave the default font in place; the UI
+  never breaks. Family licenses stay with each family (most are SIL OFL — check the family's
+  `OFL.txt` in the repo).
 
 ### Icons (Lucide default, Tabler optional)
 
@@ -274,8 +333,8 @@ Copy `bin\Release\sa_ui.asi` into the GTA SA directory.
 
 ```text
 sa_ui/
-├── PLAN.md
-├── fonts/                   ; lucide.ttf (ISC), tabler-icons.ttf (MIT) + licenses
+├── docs/                    ; core, components, fonts, theming + demo screenshots
+├── fonts/                   ; lucide.ttf (ISC), tabler-icons.ttf (MIT), OFL-SourceSansPro.txt + licenses
 ├── include/sa_ui/
 │   ├── sa_ui.h              ; Init / BeginFrame / EndFrame / Shutdown / umbrella include
 │   ├── platform/            ; Renderer, Font, Image, Input, Gamepad, Icons
@@ -287,8 +346,17 @@ sa_ui/
 └── sa_ui.vcxproj
 ```
 
+## Licenses & attributions
+
+- **Lucide** icon font (`fonts/lucide.ttf`, `fonts/LUCIDE-LICENSE.txt`) — [lucide.dev](https://lucide.dev), ISC License.
+- **Tabler Icons** optional icon font (`fonts/tabler-icons.ttf`, `fonts/TABLER-LICENSE.txt`) — [tabler.io/icons](https://tabler.io/icons), MIT License.
+- **Source Sans Pro** default text font — designed by Paul D. Hunt for [Adobe](https://adobe.com), [SIL Open Font License 1.1](fonts/OFL-SourceSansPro.txt). It is downloaded at runtime from [Google Fonts](https://fonts.google.com/specimen/Source+Sans+Pro) (the `google/fonts` repository) and cached locally rather than redistributed in the build.
+- **Google Fonts families** loaded via `LoadGoogleFamily` remain under their own licenses (usually SIL OFL; see each family's `OFL.txt` in the `google/fonts` repo). `sa_ui` downloads them on demand at runtime; it does not bundle them.
+- **Icons** are curated from lucide-static 1.96.0 and @tabler/icons-webfont 3.63.0.
+
 ## Credits
 
 - SDK: [Dryxio/plugin-sdk-sa](https://github.com/Dryxio/plugin-sdk-sa) and the Plugin-SDK community.
 - Design references: [GPUI](https://github.com/zed-industries/gpui), [Rune](https://github.com/anomalyco/rune), [shadcn/ui](https://ui.shadcn.com/docs/components), Tailwind CSS.
 - Icon fonts: [Lucide](https://lucide.dev) (ISC), [Tabler Icons](https://tabler.io/icons) (MIT).
+- Fonts: [Source Sans Pro](https://fonts.google.com/specimen/Source+Sans+Pro) by Paul D. Hunt / Adobe (SIL OFL 1.1); [Google Fonts](https://fonts.google.com) for the `google/fonts` font collection.

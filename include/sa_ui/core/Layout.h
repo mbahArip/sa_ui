@@ -25,9 +25,13 @@ inline int EffectiveFontSize(const Element& n) {
     return n.style.fontSize > 0 ? n.style.fontSize : token::text::base();
 }
 
-inline float LineHeight(const std::string& fontId, int fontSize) {
+inline int EffectiveFontWeight(const Element& n) {
+    return n.style.fontWeight > 0 ? n.style.fontWeight : 0;
+}
+
+inline float LineHeight(const std::string& fontId, int fontSize, int weight = 0, bool italic = false) {
     float w = 0.0f, h = 0.0f;
-    platform::FontManager::MeasureSized(fontId, fontSize, "Ag", &w, &h);
+    platform::FontManager::MeasureSized(fontId, fontSize, "Ag", &w, &h, 0.0f, false, weight, italic);
     if (h > 0.0f) return h;
     return static_cast<float>(fontSize) * 1.2f;
 }
@@ -83,6 +87,8 @@ inline Size Measure(Element& n, float availW, float availH) {
     case Kind::Text: {
         const std::string& fontId = EffectiveFont(n);
         const int fontSize = EffectiveFontSize(n);
+        const int fontWeight = EffectiveFontWeight(n);
+        const bool fontItalic = s.italic;
         float tw = 0.0f, th = 0.0f;
         if (n.glyphCodepoint != 0) {
             platform::FontManager::MeasureGlyphW(fontId, fontSize, n.glyphCodepoint, &tw, &th);
@@ -90,9 +96,9 @@ inline Size Measure(Element& n, float availW, float availH) {
             platform::FontManager::MeasureNative(s.gameFont, n.text.c_str(), fontSize,
                 (s.wrapText && innerW > 0.0f) ? innerW : 0.0f, s.wrapText, &tw, &th);
         } else if (s.wrapText && innerW > 0.0f) {
-            platform::FontManager::MeasureSized(fontId, fontSize, n.text.c_str(), &tw, &th, innerW, true);
+            platform::FontManager::MeasureSized(fontId, fontSize, n.text.c_str(), &tw, &th, innerW, true, fontWeight, fontItalic);
         } else {
-            platform::FontManager::MeasureSized(fontId, fontSize, n.text.c_str(), &tw, &th, 0.0f, false);
+            platform::FontManager::MeasureSized(fontId, fontSize, n.text.c_str(), &tw, &th, 0.0f, false, fontWeight, fontItalic);
         }
         w = fixedW >= 0.0f ? fixedW : tw + padX;
         h = fixedH >= 0.0f ? fixedH : th + padY;
@@ -113,12 +119,13 @@ inline Size Measure(Element& n, float availW, float availH) {
     case Kind::Input: {
         const std::string& fontId = EffectiveFont(n);
         const int fontSize = EffectiveFontSize(n);
+        const int fontWeight = EffectiveFontWeight(n);
         float tw = 0.0f, th = 0.0f;
         const char* sample = (n.editBuffer && n.editBuffer[0])
             ? n.editBuffer
             : (n.placeholderText.empty() ? "Ag" : n.placeholderText.c_str());
-        platform::FontManager::MeasureSized(fontId, fontSize, sample, &tw, &th, 0.0f, false);
-        const float lh = th > 0.0f ? th : LineHeight(fontId, fontSize);
+        platform::FontManager::MeasureSized(fontId, fontSize, sample, &tw, &th, 0.0f, false, fontWeight, n.style.italic);
+        const float lh = th > 0.0f ? th : LineHeight(fontId, fontSize, fontWeight, n.style.italic);
         if (n.multiline) {
             w = fixedW >= 0.0f ? fixedW : (constrainedW ? innerW + padX : (std::max)(tw, 160.0f) + padX);
             h = fixedH >= 0.0f ? fixedH : (lh * 3.0f + padY);

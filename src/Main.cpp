@@ -78,7 +78,10 @@ public:
 
         Events::initRwEvent.AddAfterAtId(HOOK_RW_INIT, [this] {
             sa_ui::Init(m_baseTheme);
-            sa_ui::platform::FontManager::LoadSystem("default", "Segoe UI", 16, FW_SEMIBOLD);
+            // Generic Google Fonts family: github.com/google/fonts ofl/lato,
+            // requesting only Regular, Bold and Italic faces.
+            sa_ui::platform::FontManager::LoadGoogleFamily("lato", "demo:lato",
+                {{400, false}, {700, false}, {400, true}}, 16);
             m_uiReady = true;
         });
 
@@ -108,7 +111,8 @@ public:
             if (!m_uiReady) {
                 // First open after a hot reload (initRwEvent already passed).
                 sa_ui::Init(m_baseTheme);
-                sa_ui::platform::FontManager::LoadSystem("default", "Segoe UI", 16, FW_SEMIBOLD);
+                sa_ui::platform::FontManager::LoadGoogleFamily("lato", "demo:lato",
+                    {{400, false}, {700, false}, {400, true}}, 16);
                 m_uiReady = true;
             }
             sa_ui::BeginFrame(uiOpen);
@@ -145,6 +149,20 @@ private:
                     .child(core::text("div").text_size(token::text::xs()).color(token::primary_foreground())))
                 .child(core::span("span: inline row by default").text_size(token::text::xs()).color(token::muted_foreground())));
             body.push_back(std::move(bare));
+
+            body.push_back(core::div().flex_row().flex_wrap().items_center().gap(token::space::_3()).w_full()
+                .child(core::text("Regular 400").text_size(16).color(token::foreground()))
+                .child(core::text("SemiBold 600").text_size(16).weight(600).color(token::foreground()))
+                .child(core::text("Bold 700").text_size(16).bold().color(token::foreground()))
+                .child(core::text("Weight 800").text_size(16).weight(800).color(token::foreground()))
+                .child(core::text("Italic 400").text_size(16).italic().color(token::foreground()))
+                .child(core::text("SemiBold Italic").text_size(16).weight(600).italic().color(token::foreground()))
+                .child(core::text("Bold Italic").text_size(16).weight(700).italic().color(token::foreground())));
+
+            body.push_back(core::div().flex_row().flex_wrap().items_center().gap(token::space::_3()).w_full()
+                .child(core::text("Lato 400 (Google Fonts ofl/lato)").font("demo:lato").text_size(16).color(token::foreground()))
+                .child(core::text("Lato 700").font("demo:lato").weight(700).text_size(16).color(token::foreground()))
+                .child(core::text("Lato Italic").font("demo:lato").italic().text_size(16).color(token::foreground())));
 
             body.push_back(kit::Field().label("Core input() — caret, typing, gamepad Enter to edit").description("Focusable, editable, no chrome beyond what the style sets.")
                 .child(core::input(m_playerName, sizeof(m_playerName)).key("core:input").placeholder("Name...")

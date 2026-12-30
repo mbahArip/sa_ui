@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Common.h"
 #include "../platform/Gamepad.h"
@@ -14,6 +14,7 @@ using platform::PadDevice;
 // the player is using a pad, the label follows the GInput device/glyph setting
 // (A/B on Xbox, Cross/Circle on PlayStation). Otherwise it falls back to the
 // vanilla keyboard/CPad labels.
+/// Control prompt chip for one pad action; label follows the active device (vanilla/Xbox/PlayStation).
 class PadPrompt {
     PadAction m_action;
     std::string m_key;
@@ -43,6 +44,7 @@ public:
 };
 
 // Convenience row: prompt chip followed by an action description.
+/// Prompt chip with a pad action glyph plus a custom text label.
 class PadHint {
     PadAction m_action;
     std::string m_text;

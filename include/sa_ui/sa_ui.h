@@ -43,11 +43,18 @@ inline bool s_wasUiOpen = false;
 inline float s_originalTimeScale = 1.0f;
 inline bool s_initialized = false;
 
+/// Initialize the library: applies the theme, starts the renderer, input hooks and
+/// default font stack (Source Sans Pro from cache/Google Fonts, else Segoe UI/Arial/CFont),
+/// and loads bundled icon fonts. Call once from initRwEvent.
 inline void Init(const Theme& theme = Theme::ZincDark()) {
     SetTheme(theme);
     platform::Renderer::Init();
     platform::FontManager::Init();
     platform::Input::Init();
+
+    // Default D3DX font: Source Sans Pro (downloaded/cached from Google Fonts),
+    // else Segoe UI -> Arial -> native CFont fallback.
+    platform::FontManager::LoadDefaultFont();
 
     // Optional bundled icon fonts (resolve relative to .asi / game dir).
     // Missing files are ignored; kit::Icon simply renders nothing.
@@ -56,9 +63,13 @@ inline void Init(const Theme& theme = Theme::ZincDark()) {
     s_initialized = true;
 }
 
+/// Start a frame: polls pending font downloads, updates input, handles open/close
+/// transitions (time scale, cursor recenter) and draws the backdrop overlay when open.
+/// Build and render your element roots between BeginFrame and EndFrame.
 inline void BeginFrame(bool uiOpen) {
     // Hot-reloaded plugins never see initRwEvent again; initialize lazily.
     if (!s_initialized) Init(GetTheme());
+    platform::FontManager::PollPendingFonts();
     const Theme& theme = GetTheme();
     core::Runtime::Get().BeginFrame(uiOpen);
 
@@ -93,6 +104,8 @@ inline void BeginFrame(bool uiOpen) {
     }
 }
 
+/// Finish a frame: builds toasts, lays out and paints submitted trees, flushes native
+/// CFont text and draws the cursor when the UI is open.
 inline void EndFrame(bool uiOpen) {
     if (uiOpen) {
         kit::Toast::Build();
@@ -104,6 +117,9 @@ inline void EndFrame(bool uiOpen) {
     }
 }
 
+/// Restore time scale and motion blur, cancel pending font downloads, and release
+/// renderer/input/font/image resources plus the library's event hooks. Safe to call
+/// from shutdownRwEvent and unload paths.
 inline void Shutdown() {
     if (s_wasUiOpen && GetTheme().slowTimeWhenOpen) {
         CTimer::ms_fTimeScale = 1.0f;

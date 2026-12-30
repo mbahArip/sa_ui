@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Common.h"
 #include "Basics.h"
@@ -30,6 +30,7 @@ inline void StyleInputShell(Element& e) {
         .text_size(token::text::base());
 }
 
+/// Single-line text input wrapping core::input with theme styling.
 class Input {
     char* m_buffer;
     size_t m_capacity;
@@ -62,6 +63,7 @@ public:
     }
 };
 
+/// Multi-line text area wrapping core::textarea.
 class Textarea {
     char* m_buffer;
     size_t m_capacity;
@@ -94,6 +96,7 @@ public:
 // -------------------------------------------------------------
 // Field
 // -------------------------------------------------------------
+/// Form field wrapper: label + optional description around one control.
 class Field {
     std::string m_label;
     std::string m_description;
@@ -121,6 +124,7 @@ public:
 // -------------------------------------------------------------
 // InputGroup
 // -------------------------------------------------------------
+/// Input with leading/trailing addon elements (icons, units, buttons).
 class InputGroup {
     std::vector<Element> m_prefix;
     std::vector<Element> m_suffix;
@@ -142,6 +146,7 @@ public:
 // -------------------------------------------------------------
 // Checkbox
 // -------------------------------------------------------------
+/// Checkbox with label bound to a bool.
 class Checkbox {
     bool* m_value;
     std::string m_label;
@@ -193,6 +198,7 @@ public:
 // -------------------------------------------------------------
 // Switch
 // -------------------------------------------------------------
+/// Toggle switch with label bound to a bool.
 class Switch {
     bool* m_value;
     std::string m_label;
@@ -245,6 +251,7 @@ public:
 // -------------------------------------------------------------
 // RadioGroup
 // -------------------------------------------------------------
+/// Vertical radio list bound to an int index.
 class RadioGroup {
     int* m_value;
     std::vector<std::string> m_options;
@@ -299,6 +306,7 @@ public:
 // -------------------------------------------------------------
 // Toggle / ToggleGroup
 // -------------------------------------------------------------
+/// Two-state pressable button with label.
 class Toggle {
     bool* m_value;
     std::string m_label;
@@ -340,6 +348,7 @@ public:
     }
 };
 
+/// Horizontal segmented buttons bound to an int index.
 class ToggleGroup {
     int* m_value;
     std::vector<std::string> m_options;
@@ -390,6 +399,7 @@ public:
 // -------------------------------------------------------------
 // Slider
 // -------------------------------------------------------------
+/// Horizontal slider (range/percent/step) with drag and Left/Right adjust.
 class Slider {
     float* m_value;
     float m_min{0.0f};
@@ -466,6 +476,7 @@ public:
 // -------------------------------------------------------------
 // Select / NativeSelect / Combobox
 // -------------------------------------------------------------
+/// Skinned dropdown select bound to an int index. Give it a stable key().
 class Select {
     int* m_value;
     std::vector<std::string> m_options;
@@ -552,6 +563,7 @@ public:
     }
 };
 
+/// Minimal select variant that reuses the skinned Select menu.
 class NativeSelect {
     Select m_inner;
 public:
@@ -563,6 +575,7 @@ public:
     Element build() const { return m_inner.build(); }
 };
 
+/// Searchable dropdown bound to a text filter buffer and an int index. Give it a key().
 class Combobox {
     char* m_searchBuffer;
     size_t m_searchCapacity;
@@ -671,6 +684,7 @@ public:
 // -------------------------------------------------------------
 // InputOTP
 // -------------------------------------------------------------
+/// Fixed-slot one-time-code input; digits fill slots left to right.
 class InputOTP {
     char* m_buffer;
     size_t m_capacity;

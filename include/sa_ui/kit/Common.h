@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "../core/Runtime.h"
 #include "../core/Headless.h"
@@ -24,6 +24,7 @@ inline std::string PtrLabelKey(const char* prefix, const void* ptr, const char* 
     return std::string(prefix) + ":" + (label ? label : "") + ":" + std::to_string(reinterpret_cast<uintptr_t>(ptr));
 }
 
+/// Basic themed text run (body font, base size, foreground).
 inline Element ThemedText(const char* value) {
     return core::text(value ? value : "").font(token::font::body()).text_size(token::text::base());
 }

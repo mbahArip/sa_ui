@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Common.h"
 #include "Basics.h"
@@ -14,6 +14,7 @@ namespace kit {
 // -------------------------------------------------------------
 // Tabs
 // -------------------------------------------------------------
+/// Horizontal tab bar bound to an int index; supports arrow keys and Enter.
 class Tabs {
     int* m_value;
     std::vector<std::string> m_items;
@@ -67,6 +68,7 @@ public:
 // -------------------------------------------------------------
 // Collapsible / Accordion
 // -------------------------------------------------------------
+/// Single disclosure section bound to a bool open flag.
 class Collapsible {
     std::string m_title;
     std::string m_key;
@@ -122,6 +124,7 @@ struct AccordionItemDef {
     std::vector<Element> content;
 };
 
+/// Group of collapsible sections with one open index.
 class Accordion {
     std::string m_key;
     int* m_openIndex{nullptr};
@@ -190,6 +193,7 @@ public:
 // -------------------------------------------------------------
 // Breadcrumb / Pagination
 // -------------------------------------------------------------
+/// Breadcrumb trail of labels separated by chevrons.
 class Breadcrumb {
     std::vector<std::string> m_items;
 public:
@@ -210,6 +214,7 @@ public:
     }
 };
 
+/// Page navigation bound to an int page index.
 class Pagination {
     int* m_page;
     int m_totalPages{1};
@@ -280,6 +285,7 @@ public:
 // -------------------------------------------------------------
 // Menubar / NavigationMenu / Sidebar
 // -------------------------------------------------------------
+/// Horizontal selection bar bound to an int index.
 class Menubar {
     std::vector<std::string> m_items;
     int* m_selected;
@@ -310,6 +316,7 @@ public:
     }
 };
 
+/// Horizontal navigation items bound to an int selected index.
 class NavigationMenu {
     std::vector<std::string> m_items;
     int* m_selected;
@@ -340,6 +347,7 @@ public:
     }
 };
 
+/// Vertical sidebar container with a fixed width.
 class Sidebar {
     std::string m_key;
     float m_width{240.0f};
@@ -360,6 +368,7 @@ public:
     }
 };
 
+/// Single sidebar row with label, selected/disabled state and press callback.
 class SidebarItem {
     std::string m_label;
     std::string m_key;
@@ -390,6 +399,7 @@ public:
 // -------------------------------------------------------------
 // Game-native trainer Menu / MenuItem
 // -------------------------------------------------------------
+/// Trainer menu row: label, value hint, divider, disabled state and press callback.
 class MenuItem {
     std::string m_label;
     std::string m_value;
@@ -435,6 +445,7 @@ public:
     }
 };
 
+/// Gamepad-friendly vertical trainer menu with auto-scroll, banner, subtitle and footer.
 class Menu {
     float m_width{380.0f};
     float m_marginX{40.0f};

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Common.h"
 #include <cmath>
@@ -14,30 +14,39 @@ namespace kit {
 // -------------------------------------------------------------
 // Typography
 // -------------------------------------------------------------
+/// Heading level 1: largest heading, weight 600.
 inline Element H1(const char* value) {
-    return core::text(value).font(token::font::heading()).text_size(token::text::xl2()).color(token::foreground());
+    return core::text(value).font(token::font::heading()).text_size(token::text::xl2()).weight(600).color(token::foreground());
 }
+/// Heading level 2, weight 600.
 inline Element H2(const char* value) {
-    return core::text(value).font(token::font::heading()).text_size(token::text::xl()).color(token::foreground());
+    return core::text(value).font(token::font::heading()).text_size(token::text::xl()).weight(600).color(token::foreground());
 }
+/// Heading level 3, weight 600.
 inline Element H3(const char* value) {
-    return core::text(value).font(token::font::heading()).text_size(token::text::lg()).color(token::foreground());
+    return core::text(value).font(token::font::heading()).text_size(token::text::lg()).weight(600).color(token::foreground());
 }
+/// Heading level 4, weight 600.
 inline Element H4(const char* value) {
-    return core::text(value).font(token::font::heading()).text_size(token::text::base()).color(token::foreground());
+    return core::text(value).font(token::font::heading()).text_size(token::text::base()).weight(600).color(token::foreground());
 }
+/// Paragraph body text; wraps to the available width.
 inline Element P(const char* value) {
     return core::text(value).font(token::font::body()).text_size(token::text::base()).color(token::foreground()).wrap();
 }
+/// Larger muted paragraph for introductions.
 inline Element Lead(const char* value) {
     return core::text(value).font(token::font::body()).text_size(token::text::lg()).color(token::muted_foreground()).wrap();
 }
+/// Small muted text for hints and secondary labels.
 inline Element Muted(const char* value) {
     return core::text(value).font(token::font::body()).text_size(token::text::sm()).color(token::muted_foreground()).wrap();
 }
+/// Small foreground text.
 inline Element Small(const char* value) {
     return core::text(value).font(token::font::body()).text_size(token::text::sm()).color(token::foreground());
 }
+/// Inline code chip in the mono font.
 inline Element Code(const char* value) {
     return core::span(value)
         .font(token::font::mono())
@@ -48,6 +57,7 @@ inline Element Code(const char* value) {
         .px(token::space::_1_5())
         .py(token::space::_0_5());
 }
+/// Inline keyboard keycap.
 inline Element Kbd(const char* value) {
     return core::span(value)
         .font(token::font::mono())
@@ -63,19 +73,23 @@ inline Element Kbd(const char* value) {
 // -------------------------------------------------------------
 // Label / Separator / Skeleton / Spinner / Progress / Avatar
 // -------------------------------------------------------------
+/// Form field label text.
 inline Element Label(const char* value) {
     return core::text(value).font(token::font::body()).text_size(token::text::sm()).color(token::foreground());
 }
 
+/// 1px divider line; pass true for vertical.
 inline Element Separator(bool vertical = false) {
     if (vertical) return core::div().w(1.0f).h_full().min_h(1.0f).bg(token::border());
     return core::div().w_full().h(1.0f).min_h(1.0f).bg(token::border());
 }
 
+/// Muted rounded placeholder block for loading states.
 inline Element Skeleton(float width, float height) {
     return core::div().size(width, height).bg(token::muted()).rounded(token::radius::md());
 }
 
+/// Animated 8-dot ring loader driven by GetTickCount().
 inline Element Spinner(float size = 16.0f, CRGBA color = CRGBA{0, 0, 0, 0}) {
     const CRGBA c = color.a > 0 ? color : token::muted_foreground();
     return core::div().size(size, size).shrink(0.0f).paint([size, c](const core::Rect& rc, const core::InteractionState&) {
@@ -94,6 +108,7 @@ inline Element Spinner(float size = 16.0f, CRGBA color = CRGBA{0, 0, 0, 0}) {
     });
 }
 
+/// Horizontal progress bar (0..1). Optional label row via show_label().
 class Progress {
     float m_value{0.0f};
     float m_width{200.0f};
@@ -131,6 +146,7 @@ public:
     }
 };
 
+/// Circular initials avatar; shows up to two characters.
 class Avatar {
     std::string m_fallback;
     std::string m_key;
@@ -154,8 +170,10 @@ public:
 // -------------------------------------------------------------
 // Badge
 // -------------------------------------------------------------
+/// Badge colour variants.
 enum class BadgeVariant { Default, Secondary, Destructive, Outline };
 
+/// Small pill label with variant colours.
 class Badge {
     std::string m_label;
     BadgeVariant m_variant{BadgeVariant::Default};
@@ -179,9 +197,11 @@ public:
 };
 
 // -------------------------------------------------------------
-// Button (shadcn variants × sizes)
+// Button (shadcn variants Ã— sizes)
 // -------------------------------------------------------------
+/// Button visual variants (shadcn set).
 enum class ButtonVariant { Default, Destructive, Outline, Secondary, Ghost, Link };
+/// Button sizes; Icon* variants are square icon-only buttons.
 enum class ButtonSize { Default, Xs, Sm, Lg, Icon, IconXs, IconSm, IconLg };
 
 inline float ButtonHeight(ButtonSize size) {
@@ -216,8 +236,8 @@ inline bool IsIconSize(ButtonSize size) {
     return size == ButtonSize::Icon || size == ButtonSize::IconXs || size == ButtonSize::IconSm || size == ButtonSize::IconLg;
 }
 
-class Button {
-    std::string m_label;
+/// Token-styled button with variants, sizes, loading state and prefix/suffix children.
+class Button {    std::string m_label;
     std::string m_key;
     ButtonVariant m_variant{ButtonVariant::Default};
     ButtonSize m_size{ButtonSize::Default};
@@ -335,6 +355,7 @@ public:
     }
 };
 
+/// Horizontal row grouping related buttons.
 inline Element ButtonGroup(std::vector<Element> buttons) {
     Element row = core::div().flex_row().items_center();
     for (auto& b : buttons) row.child(std::move(b));
@@ -344,6 +365,7 @@ inline Element ButtonGroup(std::vector<Element> buttons) {
 // -------------------------------------------------------------
 // Card
 // -------------------------------------------------------------
+/// Surface container (card background, border, radius, shadow) with header/content/footer.
 class Card {
     std::string m_key;
     float m_width{0.0f};
@@ -407,9 +429,11 @@ public:
     }
 };
 
+/// Card heading text (weight 600).
 inline Element CardTitle(const char* value) {
-    return core::text(value).font(token::font::heading()).text_size(token::text::lg()).color(token::card_foreground());
+    return core::text(value).font(token::font::heading()).text_size(token::text::lg()).weight(600).color(token::card_foreground());
 }
+/// Card subtitle/description text.
 inline Element CardDescription(const char* value) {
     return core::text(value).text_size(token::text::sm()).color(token::muted_foreground()).wrap();
 }
@@ -417,8 +441,10 @@ inline Element CardDescription(const char* value) {
 // -------------------------------------------------------------
 // Alert
 // -------------------------------------------------------------
+/// Alert callout variants.
 enum class AlertVariant { Default, Destructive, Success, Warning };
 
+/// Callout banner with title, description and variant styling.
 class Alert {
     AlertVariant m_variant{AlertVariant::Default};
     std::string m_title;
@@ -463,12 +489,14 @@ public:
 // -------------------------------------------------------------
 // AspectRatio / Empty / Item
 // -------------------------------------------------------------
+/// Reserves a fixed aspect ratio (default 16:9) for a child at a given width.
 inline Element AspectRatio(Element child, float ratio = 16.0f / 9.0f, float width = 320.0f) {
     Element box = core::div().w(width).h(width / ratio).clip().rounded(token::radius::md());
     box.child(std::move(child));
     return box;
 }
 
+/// Empty-state block: centered title, description and optional content.
 class Empty {
     std::string m_title;
     std::string m_description;
@@ -487,6 +515,7 @@ public:
     }
 };
 
+/// List row with optional prefix/suffix elements, title and description.
 class Item {
     std::vector<Element> m_prefix;
     std::vector<Element> m_suffix;

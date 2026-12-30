@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Common.h"
 #include "Basics.h"
@@ -17,6 +17,7 @@ namespace kit {
 // -------------------------------------------------------------
 // Table / DataTable
 // -------------------------------------------------------------
+/// Static table with header and data rows.
 class Table {
     std::vector<std::string> m_headers;
     std::vector<std::vector<std::string>> m_rows;
@@ -54,6 +55,7 @@ public:
     }
 };
 
+/// Table with search filter and sortable columns.
 class DataTable {
     std::vector<std::string> m_headers;
     std::vector<std::vector<std::string>> m_rows;
@@ -163,6 +165,7 @@ inline const char* MonthName(int month) {
     return names[(month < 1 || month > 12) ? 0 : month - 1];
 }
 
+/// Month calendar grid bound to year/month/day ints.
 class Calendar {
     int* m_year;
     int* m_month;
@@ -261,6 +264,7 @@ public:
     }
 };
 
+/// Date field opening a calendar popup.
 class DatePicker {
     int* m_year;
     int* m_month;
@@ -287,12 +291,14 @@ public:
 // -------------------------------------------------------------
 // Command palette (searchable action list)
 // -------------------------------------------------------------
+/// One command palette entry (label, hint, callback).
 struct CommandItem {
     std::string label;
     std::string shortcut;
     std::function<void()> onSelect;
 };
 
+/// Command palette with search filter and item list.
 class Command {
     char* m_searchBuffer;
     size_t m_searchCapacity;
@@ -360,6 +366,7 @@ public:
 // -------------------------------------------------------------
 // Chart (line / bar)
 // -------------------------------------------------------------
+/// Simple line chart drawn with onPaint; series() picks the chart color slot.
 class LineChart {
     std::vector<float> m_values;
     float m_width{280.0f};
@@ -398,6 +405,7 @@ public:
     }
 };
 
+/// Simple bar chart drawn with onPaint; series() picks the chart color slot.
 class BarChart {
     std::vector<float> m_values;
     float m_width{280.0f};
@@ -431,6 +439,7 @@ public:
 // -------------------------------------------------------------
 // CodeBlock / Bubble / Marker / ScrollArea
 // -------------------------------------------------------------
+/// Multi-line code block in the mono font.
 inline Element CodeBlock(const char* code) {
     Element box = core::div().flex_col().w_full().p(token::space::_3())
         .bg(token::card()).border(1, token::border()).rounded(token::radius::md());
@@ -439,8 +448,10 @@ inline Element CodeBlock(const char* code) {
     return box;
 }
 
+/// Chat bubble variants.
 enum class BubbleVariant { Default, Secondary, Outline };
 
+/// Chat message bubble with optional alignment.
 class Bubble {
     BubbleVariant m_variant{BubbleVariant::Default};
     bool m_alignEnd{false};
@@ -463,6 +474,7 @@ public:
     }
 };
 
+/// Small highlighted label marker.
 inline Element Marker(const char* label) {
     Element e = core::span().items_center().gap(token::space::_1()).px(token::space::_2()).py(token::space::_0_5())
         .rounded(token::radius::full()).bg(token::muted());
@@ -471,6 +483,7 @@ inline Element Marker(const char* label) {
     return e;
 }
 
+/// Vertical scroll container with fixed height and clipped content.
 class ScrollArea {
     float m_height{200.0f};
     std::string m_key;
@@ -490,6 +503,7 @@ public:
 // -------------------------------------------------------------
 // Resizable (two panes + draggable divider)
 // -------------------------------------------------------------
+/// Two-pane split container with a draggable divider.
 class Resizable {
     std::string m_key;
     float* m_leftWidth;
@@ -541,6 +555,7 @@ public:
 // -------------------------------------------------------------
 // Carousel (single slide + pager controls)
 // -------------------------------------------------------------
+/// Horizontally paged content with prev/next controls.
 class Carousel {
     std::string m_key;
     std::vector<Element> m_slides;
