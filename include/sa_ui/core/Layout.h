@@ -573,8 +573,9 @@ inline void Arrange(Element& n, const Rect& rect, const ScrollLookup& scrollOf) 
         if (c.isOverlay) continue;
         if (c.style.position != Position::Absolute) continue;
         const Style& cs = c.style;
-        float w = cs.width > 0.0f ? cs.width : c.measuredWidth;
-        float h = cs.height > 0.0f ? cs.height : c.measuredHeight;
+        const Size measured = Measure(c, content.width(), content.height());
+        float w = cs.width > 0.0f ? cs.width : measured.w;
+        float h = cs.height > 0.0f ? cs.height : measured.h;
         if (cs.hasLeft && cs.hasRight && cs.isAutoWidth()) {
             w = (std::max)(0.0f, content.width() - cs.insetLeft - cs.insetRight);
         }

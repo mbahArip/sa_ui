@@ -145,9 +145,11 @@ and swaps the fallback for Source Sans Pro on the game thread when the cache is 
 
 ### Text anti-aliasing
 
-D3DX fonts are created at 2× height and drawn through a shared `ID3DXSprite` scaled 0.5× with
-bilinear filtering (2×2 supersampling). Glyph atlases use `CLEARTYPE_QUALITY`; in this D3DX9
-path `ANTIALIASED_QUALITY` renders monochrome glyphs.
+D3DX fonts are created at 2× height with a full mipmap chain (`MipLevels = 0`) and drawn
+through a shared `ID3DXSprite` scaled 0.5×. D3DXSprite enables linear mip filtering, so the
+0.5× draw samples the box-filtered mip level (2×2 supersampling) instead of a single bilinear
+tap. Glyph atlases use `CLEARTYPE_QUALITY`; in this D3DX9 path `ANTIALIASED_QUALITY` renders
+monochrome glyphs.
 
 `MeasureSized` divides the 2× metrics back to logical pixels, and drawing snaps rect origins
 to whole pixels. If sprite creation fails, fonts are created at 1× and drawn directly.

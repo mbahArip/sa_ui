@@ -11,14 +11,14 @@ the tree into the frame, so do not use the element after calling it.
 ## Build and render a screen
 
 1. Call `sa_ui::Init(theme)` once from `initRwEvent`.
-2. In `drawHudEvent`, call `sa_ui::BeginFrame(open)`.
+2. In `drawFontsEvent`, call `sa_ui::BeginFrame(open)`.
 3. Build your element trees and call `.render()` on each root.
 4. Call `sa_ui::EndFrame(open)`.
 
 ```cpp
 Events::initRwEvent += [] { sa_ui::Init(sa_ui::Theme::ZincDark()); };
 
-Events::drawHudEvent += [] {
+Events::drawFontsEvent += [] {
     const bool open = true;
     sa_ui::BeginFrame(open);
     if (open) {
@@ -35,7 +35,7 @@ Events::drawHudEvent += [] {
 | Event | Call | Notes |
 |---|---|---|
 | `initRwEvent` | `sa_ui::Init(theme)` | Applies the theme; starts the renderer, input hooks, default font stack and bundled icon fonts. |
-| `drawHudEvent` | `sa_ui::BeginFrame(open)` → build and `.render()` → `sa_ui::EndFrame(open)` | Submits trees for layout and paint. |
+| `drawFontsEvent` | `sa_ui::BeginFrame(open)` → build and `.render()` → `sa_ui::EndFrame(open)` | Submits trees for layout and paint. Runs after GTA's HUD and font pass, so plugin UI paints above native HUD text such as the ammo counter. |
 | `shutdownRwEvent` | `sa_ui::Shutdown()` | Restores time scale, cancels font downloads, frees resources and removes hooks. |
 
 `BeginFrame` lazily calls `Init(GetTheme())` if `Init` has not run in this module, so a
@@ -85,13 +85,21 @@ CFont text, and draws the cursor.
   Absolute children position against the parent's padding box.
 - `.hidden()`, `.shown(bool)` — `display: none`; skipped by layout and focus.
 - `.clip()` — `overflow: hidden`; `.scroll_y()` — vertical wheel scroll plus clipping.
-- `.z(v)` is stored on the style but does not change paint order; elements paint in tree
-  order.
+- `.z(v)` (alias `.z_index(v)`) — stacking order: higher paints in front and wins
+  hit-testing; focus traversal follows paint order. Reorders siblings within a container,
+  roots, and overlays; equal `z` keeps tree order. Overlays always paint above non-overlay
+  roots, and nested overlays always sit above their parent.
 
 ### Visuals
 
 - `.bg(CRGBA)`, `.border(width)`, `.border(width, color)`, `.border_color(color)`,
   `.rounded(radius)`, `.shadow(Shadow)`, `.opacity(v)`.
+- `.blur(weight = 1.5f)` — blurs this element's own rendered content (backgrounds, text,
+  children) by capturing it to an offscreen target and compositing it back through the blur
+  kernel. Off by default.
+- `.backdropBlur(weight = 1.5f)` — frosted-glass backdrop blur behind the element, drawn
+  before its own background so a translucent `.bg()` shows the blurred scene through it. Off
+  by default.
 - Rounded corners use a pixel shader with 1px edge AA; radius clamps to half the smaller side.
 
 ### Text
@@ -137,6 +145,11 @@ Visual overrides applied in order base → hover → active → focus. They neve
 - `.as_modal(bool, backdropColor)` — centers, traps focus and hit testing, optional backdrop.
 - `.dismiss_outside(bool)`, `.dismiss_escape(bool)`, `.on_dismiss(fn)`.
 - `.absolute(x, y).w(w)` on an overlay positions it at a fixed screen rect.
+- `.z(v)` orders overlays (higher in front, equal keeps order); nested overlays always paint
+  above their parent regardless of their own `z`.
+- `.backdropBlur(weight = 1.5f)` — blur what is behind the overlay before its backdrop
+  color and content. Modal overlays blur the full screen; non-modal overlays blur their own
+  rect. Off by default. Kit overlays expose it as `.backdropBlur(weight)`.
 
 ## Layout rules
 
@@ -145,7 +158,6 @@ Visual overrides applied in order base → hover → active → focus. They neve
 - `flexShrink` defaults to `0`. Use `.flex_1()` or `.shrink()` in tight rows so children can
   shrink. `.flex_1()` also sets basis 0 and min size 0.
 - Text is single-line unless `.wrap()`; wrapping uses the container width.
-- `.z()` is stored but paint order follows tree order.
 - Layout uses real screen pixels from `RsGlobal.maximumWidth/Height`. Sizes you pass are
   pixels, not 640×448 grid units. For resolution-independent layouts use `w_full`, `flex_1`
   and `justify_center`/`items_center`.
@@ -157,8 +169,9 @@ ids, lays out roots and overlays, handles editing, mouse and navigation input, u
 interaction state, runs press callbacks and paints. Input bindings are listed in
 [input.md](input.md).
 
-- Focus order is tree traversal. Modal overlays restrict focus to their subtree; open
-  anchored overlays keep arrow navigation inside their items.
+- Focus order follows paint order (ascending `.z()`, tree order within equal `z`). Modal
+  overlays restrict focus to their subtree; open anchored overlays keep arrow navigation
+  inside their items.
 - State store: `core::state::GetBool/SetBool/GetFloat/SetFloat/GetInt/SetInt/ToggleBool(key, ...)`.
 - `core::Runtime::Get().RectOfKey(key, rect)` — previous frame's rect for a key.
 - `core::Runtime::Get().RequestFocus(key)` — move roving focus.

@@ -103,8 +103,8 @@ public:
             .focus_ring(token::ring(), 2.0f)
             .focusable(!m_disabled)
             .paint([open](const core::Rect& rc, const core::InteractionState&) {
-                core::draw::ChevronIcon(rc.right - 6.0f, rc.centerY(), 12.0f,
-                    open ? core::draw::Chevron::Down : core::draw::Chevron::Right, token::muted_foreground(), 1.6f);
+                const core::Rect glyph{rc.right - 14.0f, rc.centerY() - 8.0f, rc.right + 2.0f, rc.centerY() + 8.0f};
+                PaintIcon(open ? platform::Icon::ChevronDown : platform::Icon::ChevronRight, glyph, token::muted_foreground(), 1.0f, 16.0f);
             });
         if (m_disabled) header.disable(true).opacity(0.5f);
         else header.on_press(toggle);
@@ -167,8 +167,8 @@ public:
                 .focus_ring(token::ring(), 2.0f)
                 .focusable(!m_disabled)
                 .paint([open](const core::Rect& rc, const core::InteractionState&) {
-                    core::draw::ChevronIcon(rc.right - 6.0f, rc.centerY(), 12.0f,
-                        open ? core::draw::Chevron::Down : core::draw::Chevron::Right, token::muted_foreground(), 1.6f);
+                    const core::Rect glyph{rc.right - 14.0f, rc.centerY() - 8.0f, rc.right + 2.0f, rc.centerY() + 8.0f};
+                    PaintIcon(open ? platform::Icon::ChevronDown : platform::Icon::ChevronRight, glyph, token::muted_foreground(), 1.0f, 16.0f);
                 });
             if (m_disabled) header.disable(true).opacity(0.5f);
             else {
@@ -203,9 +203,7 @@ public:
         Element row = core::div().flex_row().items_center().gap(token::space::_2());
         for (size_t i = 0; i < m_items.size(); ++i) {
             if (i > 0) {
-                row.child(core::div().size(10.0f, 10.0f).paint([](const core::Rect& rc, const core::InteractionState&) {
-                    core::draw::ChevronIcon(rc.centerX(), rc.centerY(), 10.0f, core::draw::Chevron::Right, token::muted_foreground(), 1.4f);
-                }));
+                row.child(Icon(platform::Icon::ChevronRight).size(12.0f).color(token::muted_foreground()).build());
             }
             const bool last = (i + 1 == m_items.size());
             row.child(core::text(m_items[i]).text_size(token::text::sm())
@@ -503,7 +501,7 @@ public:
                 const CRGBA col = st.focused ? token::primary_foreground() : token::foreground();
                 const core::Rect box{rc.right - 18.0f, rc.centerY() - 9.0f, rc.right, rc.centerY() + 9.0f};
                 core::draw::RoundedBorder(box, col, 2.0f, 1.0f);
-                if (enabled) core::draw::Checkmark(box, col, 2.0f);
+                if (enabled) PaintIcon(platform::Icon::Check, box, col, 1.0f, 13.0f);
             });
             if (!m_disabled) {
                 bool* value = m_toggle;

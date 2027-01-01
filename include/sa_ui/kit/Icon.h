@@ -52,5 +52,19 @@ inline IconView Icon(platform::Icon icon) {
     return IconView(icon);
 }
 
+// Draw an icon glyph into an arbitrary paint rect (for components that render
+// inside onPaint). Font size defaults to the box's smaller side; pass `size`
+// to render the glyph at a different font height inside the same box.
+inline void PaintIcon(platform::Icon icon, const core::Rect& box, CRGBA color, float opacity = 1.0f, float size = 0.0f) {
+    if (box.empty() || color.a == 0 || opacity <= 0.0f) return;
+    const platform::IconSet set = platform::IconManager::DefaultSet();
+    const wchar_t codepoint = platform::IconManager::Codepoint(set, icon);
+    if (codepoint == 0) return;
+    const std::string fontId = set == platform::IconSet::Tabler ? "icons_tabler" : token::font::icons();
+    const float glyphSize = size > 0.0f ? size : (std::min)(box.width(), box.height());
+    core::draw::Glyph(box, codepoint, fontId, static_cast<int>(glyphSize + 0.5f), color,
+        core::draw::TextCenter | core::draw::TextVCenter, opacity);
+}
+
 } // namespace kit
 } // namespace sa_ui

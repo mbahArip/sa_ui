@@ -206,7 +206,7 @@ public:
             .hover_bg(token::accent()).focus_ring(token::ring(), 2.0f).focusable(true)
             .on_press([shiftMonth]() { shiftMonth(-1); })
             .paint([](const core::Rect& rc, const core::InteractionState&) {
-                core::draw::ChevronIcon(rc.centerX(), rc.centerY(), 12.0f, core::draw::Chevron::Left, token::foreground(), 1.6f);
+                PaintIcon(platform::Icon::ChevronLeft, rc, token::foreground(), 1.0f, 14.0f);
             });
         header.child(prev);
         char title[64];
@@ -216,7 +216,7 @@ public:
             .hover_bg(token::accent()).focus_ring(token::ring(), 2.0f).focusable(true)
             .on_press([shiftMonth]() { shiftMonth(1); })
             .paint([](const core::Rect& rc, const core::InteractionState&) {
-                core::draw::ChevronIcon(rc.centerX(), rc.centerY(), 12.0f, core::draw::Chevron::Right, token::foreground(), 1.6f);
+                PaintIcon(platform::Icon::ChevronRight, rc, token::foreground(), 1.0f, 14.0f);
             });
         header.child(next);
         panel.child(header);

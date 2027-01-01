@@ -188,8 +188,12 @@ struct Element {
     Element& right(float v) { style.insetRight = v; style.hasRight = true; return *this; }
     Element& bottom(float v) { style.insetBottom = v; style.hasBottom = true; return *this; }
     Element& left(float v) { style.insetLeft = v; style.hasLeft = true; return *this; }
-    // Paint order follows tree order; zIndex is stored but not used for sorting.
+    // Stacking order within siblings, roots and the overlay layer: higher
+    // paints on top and wins hit-testing. Equal z keeps tree order. Focus
+    // traversal follows paint order (ascending z). Overlays always paint above
+    // non-overlay roots.
     Element& z(int v) { style.zIndex = v; return *this; }
+    Element& z_index(int v) { style.zIndex = v; return *this; }
     // display: none — skipped by layout and focus, not painted.
     Element& hidden() { style.display = Display::None; return *this; }
     Element& shown(bool visible) { style.display = visible ? Display::Flex : Display::None; return *this; }
@@ -205,6 +209,11 @@ struct Element {
     // Corner radius in pixels; clamped to half the smaller side.
     Element& rounded(float r) { style.radius = r; return *this; }
     Element& shadow(const Shadow& s) { style.shadow = s; return *this; }
+    // Frosted-glass blur of what is behind this element's rect (0 = off).
+    // On overlays: modal blurs the full screen, non-modal blurs the overlay's own rect.
+    Element& backdropBlur(float weight = 1.5f) { style.backdropBlur = weight; return *this; }
+    // Blur this element's own content (children and background) instead of what is behind it.
+    Element& blur(float weight = 1.5f) { style.blur = weight; return *this; }
     Element& opacity(float v) { style.opacity = v; return *this; }
     // overflow: hidden — children are clipped to the padding box.
     Element& clip() { style.overflow = Overflow::Hidden; return *this; }

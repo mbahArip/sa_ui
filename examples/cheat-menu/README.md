@@ -58,7 +58,7 @@ next to `gta_sa.exe`.
   weapon give/remove, vehicle spawn and repair, teleport targets, clock and weather.
 - `src/Main.cpp` wires the plugin lifecycle. Cheats that run every tick (god mode, infinite
   ammo, frozen time) and the deferred vehicle spawn run on `gameProcessEvent`; the menu is
-  drawn on `drawHudEvent`.
+  drawn on `drawFontsEvent`.
 
 The example uses `sa_ui::Theme::GtaV()` for the translucent black panels, square corners and
 white selected row.

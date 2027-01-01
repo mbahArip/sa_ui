@@ -66,18 +66,29 @@ Screenshots below show the demo plugin in GTA San Andreas.
 ![Dialogs, sheets, accordions and alerts in the demo](images/overlays.png)
 
 - **Dialog**: `Dialog(bool* open, "Title").description(...).content(...).footer(...)`.
-  Modal, traps focus, dismisses on outside click or ESC/Circle.
-- **AlertDialog**: confirmation variant of Dialog (outside click does not dismiss).
-- **Popover**: `Popover(bool* open).key(triggerKey).width(px)` anchored panel.
-- **DropdownMenu**: `DropdownMenu(bool* open).key(triggerKey).action(label, hint, fn)`.
-- **ContextMenu**: `ContextMenu(bool* open).key(k).action(label, fn)` opens at the pointer.
+  Modal, traps focus, dismisses on outside click or ESC/Circle. `.backdropBlur(weight)`
+  blurs the screen behind the dialog (off by default); `.z(1000)` by default.
+- **AlertDialog**: confirmation variant of Dialog (outside click does not dismiss);
+  `.backdropBlur(weight)` and `.z(1000)` match Dialog.
+- **Popover**: `Popover(bool* open).key(triggerKey).width(px)` anchored panel, default
+  `z(900)`.
+- **DropdownMenu**: `DropdownMenu(bool* open).key(triggerKey).action(label, hint, fn)`;
+  default `z(1100)`.
+- **ContextMenu**: `ContextMenu(bool* open).key(k).action(label, fn)` opens at the pointer,
+  default `z(1100)`.
 - **HoverCard**: `HoverCard(triggerKey).width(px).child(...)`, shown while the trigger is
-  hovered.
-- **Tooltip**: `Tooltip(triggerKey, text)`, shown while the trigger is hovered or focused.
+  hovered; default `z(1200)`.
+- **Tooltip**: `Tooltip(triggerKey, text)`, shown while the trigger is hovered or focused;
+  default `z(1300)`.
 - **Sheet** / **Drawer**: edge-docked modal panel, `.side(Placement::Right)`, `.size(px)`;
-  Drawer takes only the `bool*` and wraps Sheet.
+  Drawer takes only the `bool*` and wraps Sheet. Both accept `.backdropBlur(weight)` and
+  default to `z(1000)`.
 - **Toast**: `Toast::Show(title, description, variant)` queues a notification (max 4); the
-  toast stack renders in `EndFrame` via `kit::Toast::Build()`.
+  toast stack renders in `EndFrame` via `kit::Toast::Build()`, default `z(2000)` so it stays
+  above dialogs and other overlays.
+- **Select** / **Combobox** popups default to `z(1100)`.
+- Every kit overlay's default `z` can be overridden with `.z(v)`. Kit dialogs use
+  `shadow::md()` for their default shadow.
 
 ## Navigation
 

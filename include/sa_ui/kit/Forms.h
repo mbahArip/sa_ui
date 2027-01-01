@@ -2,6 +2,7 @@
 
 #include "Common.h"
 #include "Basics.h"
+#include "Icon.h"
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -177,7 +178,7 @@ public:
                 }
                 const CRGBA borderCol = st.focused ? token::ring() : (st.hovered ? token::muted_foreground() : token::input());
                 core::draw::RoundedBorder(box, borderCol, token::radius::sm(), st.focused ? 2.0f : 1.0f, opacity);
-                if (checked) core::draw::Checkmark(box, token::primary_foreground(), 2.0f);
+                if (checked) PaintIcon(platform::Icon::Check, box, token::primary_foreground(), opacity, 13.0f);
             });
         if (disabled) {
             row.disable(true).opacity(0.5f);
@@ -511,7 +512,8 @@ public:
             .focus_ring(token::ring(), 2.0f)
             .focusable(!disabled)
             .paint([](const core::Rect& rc, const core::InteractionState&) {
-                core::draw::ChevronIcon(rc.right - 2.0f, rc.centerY(), 14.0f, core::draw::Chevron::Down, token::muted_foreground(), 1.7f);
+                const core::Rect glyph{rc.right - 10.0f, rc.centerY() - 8.0f, rc.right + 6.0f, rc.centerY() + 8.0f};
+                PaintIcon(platform::Icon::ChevronsUpDown, glyph, token::muted_foreground(), 1.0f, 16.0f);
             });
         if (disabled) {
             trigger.disable(true).opacity(0.5f);
@@ -533,6 +535,7 @@ public:
                 .shadow(token::shadow::md()).p(token::space::_1())
                 .scroll_y()
                 .dismiss_outside(true).dismiss_escape(true)
+                .z(1100)
                 .on_dismiss([openKey]() { core::state::SetBool(openKey, false); });
 
             for (size_t i = 0; i < m_options.size(); ++i) {
@@ -551,9 +554,7 @@ public:
                     });
                 item.child(core::text(m_options[i]).text_size(token::text::sm()).color(token::popover_foreground()));
                 if (selected) {
-                    item.child(core::div().size(14.0f, 14.0f).paint([](const core::Rect& rc, const core::InteractionState&) {
-                        core::draw::Checkmark(rc, token::popover_foreground(), 1.8f);
-                    }));
+                    item.child(Icon(platform::Icon::Check).size(14.0f).color(token::popover_foreground()).build());
                 }
                 popup.child(item);
             }
@@ -609,7 +610,8 @@ public:
             .focus_ring(token::ring(), 2.0f)
             .focusable(!disabled)
             .paint([](const core::Rect& rc, const core::InteractionState&) {
-                core::draw::ChevronIcon(rc.right - 2.0f, rc.centerY(), 14.0f, core::draw::Chevron::Down, token::muted_foreground(), 1.7f);
+                const core::Rect glyph{rc.right - 10.0f, rc.centerY() - 8.0f, rc.right + 6.0f, rc.centerY() + 8.0f};
+                PaintIcon(platform::Icon::ChevronsUpDown, glyph, token::muted_foreground(), 1.0f, 16.0f);
             });
         if (disabled) trigger.disable(true).opacity(0.5f);
         else trigger.on_press([openKey]() { core::state::ToggleBool(openKey); });
@@ -629,6 +631,7 @@ public:
                 .shadow(token::shadow::md()).p(token::space::_1())
                 .flex_col().gap(token::space::_1())
                 .dismiss_outside(true).dismiss_escape(true)
+                .z(1100)
                 .on_dismiss([openKey]() { core::state::SetBool(openKey, false); });
 
             Element search = core::input(m_searchBuffer, m_searchCapacity)
@@ -663,9 +666,7 @@ public:
                         if (onChange) onChange();
                     });
                 item.child(core::text(m_options[i]).text_size(token::text::sm()).color(token::popover_foreground()));
-                if (selected) item.child(core::div().size(12.0f, 12.0f).paint([](const core::Rect& rc, const core::InteractionState&) {
-                    core::draw::Checkmark(rc, token::popover_foreground(), 1.6f);
-                }));
+                if (selected) item.child(Icon(platform::Icon::Check).size(12.0f).color(token::popover_foreground()).build());
                 list.child(item);
                 ++visibleCount;
             }

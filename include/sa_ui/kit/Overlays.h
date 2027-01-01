@@ -26,6 +26,7 @@ class Dialog {
     float m_width{440.0f};
     bool m_isAlert{false};
     bool m_showClose{true};
+    float m_backdropBlur{0.0f};
 
 public:
     Dialog(bool* open, const char* title = "") : m_open(open), m_title(title ? title : "") {}
@@ -38,6 +39,8 @@ public:
     Dialog& width(float w) { m_width = w; return *this; }
     Dialog& alert(bool v = true) { m_isAlert = v; return *this; }
     Dialog& show_close(bool v = true) { m_showClose = v; return *this; }
+    // Blur the screen behind the dialog (weight 0 = off, default off).
+    Dialog& backdropBlur(float weight = 1.5f) { m_backdropBlur = weight; return *this; }
 
     Element build() const {
         const std::string key = m_key.empty() ? LabelKey("dialog", m_title.c_str()) : m_key;
@@ -55,7 +58,7 @@ public:
             .w(m_width)
             .flex_col().gap(token::space::_4())
             .bg(token::popover()).border(1, token::border())
-            .rounded(token::radius::xl()).shadow(token::shadow::lg())
+            .rounded(token::radius::xl()).shadow(token::shadow::md())
             .p(token::space::_6())
             .color(token::popover_foreground());
 
@@ -101,6 +104,8 @@ public:
             .as_modal(true, token::with_alpha(CRGBA{0, 0, 0, 255}, 150))
             .dismiss_escape(true)
             .dismiss_outside(!m_isAlert)
+            .backdropBlur(m_backdropBlur)
+            .z(1000)
             .on_dismiss(close);
         ov.child(panel);
         return ov;
@@ -118,6 +123,7 @@ public:
     AlertDialog& content(Element e) { m_inner.content(std::move(e)); return *this; }
     AlertDialog& footer(Element e) { m_inner.footer(std::move(e)); return *this; }
     AlertDialog& width(float w) { m_inner.width(w); return *this; }
+    AlertDialog& backdropBlur(float weight = 1.5f) { m_inner.backdropBlur(weight); return *this; }
     Element build() const { return m_inner.build(); }
 };
 
@@ -149,6 +155,7 @@ public:
             .rounded(token::radius::lg()).shadow(token::shadow::md())
             .p(token::space::_4()).color(token::popover_foreground())
             .dismiss_outside(true).dismiss_escape(true)
+            .z(900)
             .on_dismiss(close);
         for (const auto& c : m_children) panel.child(c);
         return panel;
@@ -179,7 +186,8 @@ public:
             .bg(token::popover()).border(1, token::border())
             .rounded(token::radius::lg()).shadow(token::shadow::md())
             .p(token::space::_4()).color(token::popover_foreground())
-            .dismiss_outside(false).dismiss_escape(false);
+            .dismiss_outside(false).dismiss_escape(false)
+            .z(1200);
         for (const auto& c : m_children) panel.child(c);
         return panel;
     }
@@ -203,6 +211,7 @@ public:
             .bg(token::primary()).rounded(token::radius::sm())
             .px(token::space::_2()).py(token::space::_1())
             .dismiss_outside(false).dismiss_escape(false)
+            .z(1300)
             .child(core::text(m_text).text_size(token::text::xs()).color(token::primary_foreground()));
     }
 };
@@ -276,6 +285,7 @@ public:
             .rounded(token::radius::md()).shadow(token::shadow::md())
             .p(token::space::_1_5()).color(token::popover_foreground())
             .dismiss_outside(true).dismiss_escape(true)
+            .z(1100)
             .on_dismiss(close);
         panel.child(BuildMenuItems(key, m_actions, close));
         return panel;
@@ -311,6 +321,7 @@ public:
             .rounded(token::radius::md()).shadow(token::shadow::md())
             .p(token::space::_1_5()).color(token::popover_foreground())
             .dismiss_outside(true).dismiss_escape(true)
+            .z(1100)
             .on_dismiss(close);
         panel.child(BuildMenuItems(key, m_actions, close));
         return panel;
@@ -329,6 +340,7 @@ class Sheet {
     std::vector<Element> m_children;
     core::Placement m_side{core::Placement::Right};
     float m_size{360.0f};
+    float m_backdropBlur{0.0f};
 public:
     Sheet(bool* open, const char* title = "") : m_open(open), m_title(title ? title : "") {}
     Sheet& key(const char* k) { m_key = k ? k : ""; return *this; }
@@ -336,6 +348,8 @@ public:
     Sheet& size(float s) { m_size = s; return *this; }
     Sheet& description(const char* d) { m_description = d ? d : ""; return *this; }
     Sheet& child(Element e) { m_children.push_back(std::move(e)); return *this; }
+    // Blur the screen behind the sheet (weight 0 = off, default off).
+    Sheet& backdropBlur(float weight = 1.5f) { m_backdropBlur = weight; return *this; }
 
     Element build(bool isDrawer = false) const {
         const std::string key = m_key.empty() ? LabelKey(isDrawer ? "drawer" : "sheet", m_title.c_str()) : m_key;
@@ -348,6 +362,8 @@ public:
         Element panel = core::overlay().key(key)
             .as_modal(true, token::with_alpha(CRGBA{0, 0, 0, 255}, 140))
             .dismiss_outside(true).dismiss_escape(true).on_dismiss(close)
+            .backdropBlur(m_backdropBlur)
+            .z(1000)
             .flex_col().gap(token::space::_4())
             .bg(token::popover()).color(token::popover_foreground())
             .p(token::space::_6());
@@ -376,6 +392,7 @@ public:
     Drawer& side(core::Placement p) { m_inner.side(p); return *this; }
     Drawer& size(float s) { m_inner.size(s); return *this; }
     Drawer& child(Element e) { m_inner.child(std::move(e)); return *this; }
+    Drawer& backdropBlur(float weight = 1.5f) { m_inner.backdropBlur(weight); return *this; }
     Element build() const { return m_inner.build(true); }
 };
 
@@ -433,7 +450,8 @@ public:
                 .w(340.0f).flex_row().items_start().gap(token::space::_3())
                 .bg(token::popover()).border(1, token::border())
                 .rounded(token::radius::lg()).shadow(token::shadow::lg())
-                .p(token::space::_3());
+                .p(token::space::_3())
+                .z(2000);
             CRGBA accent = token::primary();
             platform::Icon glyph = platform::Icon::Info;
             switch (item.variant) {

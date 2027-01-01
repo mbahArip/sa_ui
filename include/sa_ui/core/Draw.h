@@ -47,6 +47,13 @@ inline void Shadow(const core::Rect& rc, float radius, float offsetY, CRGBA colo
     platform::Renderer::DrawShadow(rc.toCRect(), radius, offsetY, Premultiply(color, opacity), blur);
 }
 
+// Frosted-glass backdrop blur behind rc (weight 0 = off). Silently falls back
+// to nothing when the blur shader / render target is unavailable.
+inline void BackdropBlur(const core::Rect& rc, float radius, float weight, float opacity = 1.0f) {
+    if (rc.empty() || weight <= 0.0f || opacity <= 0.0f) return;
+    platform::Renderer::DrawBackdropBlur(rc.toCRect(), radius, weight, opacity);
+}
+
 inline void Dot(float cx, float cy, float radius, CRGBA col, float opacity = 1.0f) {
     if (radius <= 0.0f || col.a == 0) return;
     platform::Renderer::DrawDot(CVector2D{cx, cy}, radius, Premultiply(col, opacity));
@@ -55,28 +62,6 @@ inline void Dot(float cx, float cy, float radius, CRGBA col, float opacity = 1.0
 inline void Line(float x1, float y1, float x2, float y2, CRGBA col, float thickness = 1.0f) {
     if (col.a == 0) return;
     platform::Renderer::DrawLine(CVector2D{x1, y1}, CVector2D{x2, y2}, col, thickness);
-}
-
-inline void Checkmark(const core::Rect& box, CRGBA col, float thickness = 2.0f) {
-    if (box.empty() || col.a == 0) return;
-    const float size = (std::min)(box.width(), box.height());
-    const float ox = box.left + (box.width() - size) * 0.5f;
-    const float oy = box.top + (box.height() - size) * 0.5f;
-    platform::Renderer::DrawCheckmark(CVector2D{ox, oy}, size, col, thickness);
-}
-
-enum class Chevron { Up, Down, Left, Right };
-
-inline void ChevronIcon(float cx, float cy, float size, Chevron dir, CRGBA col, float thickness = 1.6f) {
-    if (col.a == 0) return;
-    platform::Renderer::ChevronDir d = platform::Renderer::ChevronDir::Right;
-    switch (dir) {
-    case Chevron::Up: d = platform::Renderer::ChevronDir::Up; break;
-    case Chevron::Down: d = platform::Renderer::ChevronDir::Down; break;
-    case Chevron::Left: d = platform::Renderer::ChevronDir::Left; break;
-    case Chevron::Right: d = platform::Renderer::ChevronDir::Right; break;
-    }
-    platform::Renderer::DrawChevron(CVector2D{cx, cy}, size, d, col, thickness);
 }
 
 inline float MeasureText(const std::string& fontId, int fontSize, const char* text, float maxWidth = 0.0f, bool wrap = false, float* outH = nullptr, int weight = 0, bool italic = false) {

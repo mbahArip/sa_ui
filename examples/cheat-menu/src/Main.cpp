@@ -7,7 +7,7 @@ using namespace plugin;
 
 enum eCheatMenuHooks {
     HOOK_GAME_PROCESS = 0x5A030001,
-    HOOK_DRAW_HUD = 0x5A030002,
+    HOOK_DRAW_FONTS = 0x5A030002,
     HOOK_RW_INIT = 0x5A030003,
     HOOK_RW_SHUTDOWN = 0x5A030004,
 };
@@ -44,7 +44,7 @@ public:
             m_menu.ApplyCheats();
         });
 
-        Events::drawHudEvent.AddAfterAtId(HOOK_DRAW_HUD, [this] {
+        Events::drawFontsEvent.AddAfterAtId(HOOK_DRAW_FONTS, [this] {
             const bool padSelect = sa_ui::platform::Input::padState.Select != 0;
             if (padSelect && !m_padSelectDown) m_open = !m_open;
             m_padSelectDown = padSelect;
@@ -71,7 +71,7 @@ public:
 
     ~CheatMenuPlugin() {
         Events::gameProcessEvent.RemoveAfterById(HOOK_GAME_PROCESS);
-        Events::drawHudEvent.RemoveAfterById(HOOK_DRAW_HUD);
+        Events::drawFontsEvent.RemoveAfterById(HOOK_DRAW_FONTS);
         Events::initRwEvent.RemoveAfterById(HOOK_RW_INIT);
         Events::shutdownRwEvent.RemoveAfterById(HOOK_RW_SHUTDOWN);
     }
@@ -79,7 +79,7 @@ public:
 
 extern "C" __declspec(dllexport) void GtaMcpUnload() {
     Events::gameProcessEvent.RemoveAfterById(HOOK_GAME_PROCESS);
-    Events::drawHudEvent.RemoveAfterById(HOOK_DRAW_HUD);
+    Events::drawFontsEvent.RemoveAfterById(HOOK_DRAW_FONTS);
     Events::initRwEvent.RemoveAfterById(HOOK_RW_INIT);
     Events::shutdownRwEvent.RemoveAfterById(HOOK_RW_SHUTDOWN);
     sa_ui::Shutdown();

@@ -121,9 +121,14 @@ public:
         const float screenH = static_cast<float>(RsGlobal.maximumHeight);
         const Rect screen{0.0f, 0.0f, screenW, screenH};
 
-        // 1. Resolve ids for everything built this frame.
+        // 1. Resolve ids for everything built this frame, in submit order so
+        // positional ids stay stable when roots change zIndex.
         for (size_t i = 0; i < m_roots.size(); ++i) AssignIds(m_roots[i], 0x811c9dc5u, static_cast<int>(i));
         for (size_t i = 0; i < m_overlayRoots.size(); ++i) AssignIds(m_overlayRoots[i], 0x9e3779b9u, static_cast<int>(i));
+        // Roots paint in zIndex order (equal z keeps submit order).
+        std::stable_sort(m_roots.begin(), m_roots.end(), [](const Element& a, const Element& b) {
+            return a.style.zIndex < b.style.zIndex;
+        });
 
         // 2. Layout regular roots.
         for (auto& root : m_roots) {
@@ -158,6 +163,7 @@ public:
         for (auto& ov : m_overlayRoots) m_overlays.push_back(OverlayEntry{&ov, nullptr, screen});
 
         // 5. Position + layout overlays in order (nested overlays may be appended while iterating).
+        std::unordered_map<Element*, float> overlayZ;
         for (size_t i = 0; i < m_overlays.size(); ++i) {
             OverlayEntry entry = m_overlays[i];
             Element* ov = entry.el;
@@ -230,7 +236,14 @@ public:
 
             layout::Arrange(*ov, rc, [this](const Element& e) { return GetScroll(e.resolvedId); });
             RecordRects(*ov, true);
-            m_overlayRects.push_back(OverlayRect{ov, rc, anchorRect, hasAnchor, ov->modal});
+            // Nested overlays always stack above their parent; equal z keeps order.
+            float effectiveZ = static_cast<float>(ov->style.zIndex);
+            if (entry.parent) {
+                auto parentZ = overlayZ.find(entry.parent);
+                if (parentZ != overlayZ.end()) effectiveZ = (std::max)(effectiveZ, parentZ->second + 1.0f);
+            }
+            overlayZ[ov] = effectiveZ;
+            m_overlayRects.push_back(OverlayRect{ov, rc, anchorRect, hasAnchor, ov->modal, effectiveZ});
 
             // Queue nested overlays inside this overlay.
             for (auto& c : ov->children) {
@@ -239,10 +252,15 @@ public:
             }
         }
 
-        // 6. Determine the active modal scope (topmost modal overlay blocks below).
+        // Overlays paint/hit/dismiss in effective zIndex order (equal z keeps order).
+        std::stable_sort(m_overlayRects.begin(), m_overlayRects.end(), [](const OverlayRect& a, const OverlayRect& b) {
+            return a.z < b.z;
+        });
+
+        // 6. Determine the active modal scope (topmost visible modal overlay blocks below).
         int modalIdx = -1;
         for (size_t i = 0; i < m_overlayRects.size(); ++i) {
-            if (m_overlayRects[i].modal) modalIdx = static_cast<int>(i);
+            if (m_overlayRects[i].modal && m_overlayRects[i].el->style.display != Display::None) modalIdx = static_cast<int>(i);
         }
 
         // 7. Collect hit targets + focusables in paint order, honoring modal scope.
@@ -536,11 +554,13 @@ public:
             Element* ov = m_overlayRects[i].el;
             if (ov->style.display == Display::None) continue;
             if (ov->modal) {
+                if (ov->style.backdropBlur > 0.0f) draw::BackdropBlur(screen, 0.0f, ov->style.backdropBlur, 1.0f);
                 if (ov->backdropColor.a > 0) draw::Rect(screen, ov->backdropColor);
                 draw::PushClip(screen);
                 PaintNode(*ov, screen, rootText);
                 draw::PopClip();
             } else {
+                if (ov->style.backdropBlur > 0.0f) draw::BackdropBlur(m_overlayRects[i].rect, ov->style.radius, ov->style.backdropBlur, 1.0f);
                 PaintNode(*ov, screen, rootText);
             }
         }
@@ -560,6 +580,7 @@ private:
         Rect anchorRect;
         bool hasAnchor;
         bool modal;
+        float z;
     };
     struct HitTarget {
         Element* el;
@@ -638,6 +659,46 @@ private:
         }
     }
 
+    // Child traversal in paint order: ascending zIndex, stable on tree order.
+    // Layout keeps using children in tree order; only paint/hit/focus reorder.
+    template <typename Fn>
+    static void ForEachChildInOrder(Element& e, Fn&& fn) {
+        bool hasZ = false;
+        for (const auto& c : e.children) {
+            if (c.style.zIndex != 0) { hasZ = true; break; }
+        }
+        if (!hasZ) {
+            for (auto& c : e.children) fn(c);
+            return;
+        }
+        std::vector<Element*> order;
+        order.reserve(e.children.size());
+        for (auto& c : e.children) order.push_back(&c);
+        std::stable_sort(order.begin(), order.end(), [](const Element* a, const Element* b) {
+            return a->style.zIndex < b->style.zIndex;
+        });
+        for (Element* c : order) fn(*c);
+    }
+
+    template <typename Fn>
+    static void ForEachChildInOrder(const Element& e, Fn&& fn) {
+        bool hasZ = false;
+        for (const auto& c : e.children) {
+            if (c.style.zIndex != 0) { hasZ = true; break; }
+        }
+        if (!hasZ) {
+            for (const auto& c : e.children) fn(c);
+            return;
+        }
+        std::vector<const Element*> order;
+        order.reserve(e.children.size());
+        for (const auto& c : e.children) order.push_back(&c);
+        std::stable_sort(order.begin(), order.end(), [](const Element* a, const Element* b) {
+            return a->style.zIndex < b->style.zIndex;
+        });
+        for (const Element* c : order) fn(*c);
+    }
+
     void CollectOverlays(Element& e, Element* parent, const Rect& parentRect) {
         for (auto& c : e.children) {
             if (c.isOverlay) m_overlays.push_back(OverlayEntry{&c, parent, parentRect});
@@ -667,10 +728,10 @@ private:
     void CollectFocusIds(const Element& e, std::vector<unsigned int>& out) const {
         if (e.style.display == Display::None) return;
         if ((e.canFocus || e.kind == Kind::Input) && !e.disabled) out.push_back(e.resolvedId);
-        for (const auto& c : e.children) {
-            if (c.isOverlay) continue;
+        ForEachChildInOrder(e, [&](const Element& c) {
+            if (c.isOverlay) return;
             CollectFocusIds(c, out);
-        }
+        });
     }
 
     void CollectTargets(Element& e, const Rect& clipIn, bool topLayer, Element* scrollAnc) {
@@ -686,10 +747,10 @@ private:
             m_focusables.push_back(FocusEntry{e.resolvedId, &e, scrollAnc});
         }
         Element* nextScroll = e.style.scrollY ? &e : scrollAnc;
-        for (auto& c : e.children) {
-            if (c.isOverlay) continue;
+        ForEachChildInOrder(e, [&](Element& c) {
+            if (c.isOverlay) return;
             CollectTargets(c, clip, topLayer, nextScroll);
-        }
+        });
     }
 
     Element* FindById(unsigned int id) {
@@ -855,6 +916,18 @@ private:
         const float opacity = (std::max)(0.0f, (std::min)(1.0f, v.opacity * parentOpacity));
         if (opacity <= 0.0f) return;
 
+        // Backdrop blur goes before the shadow so the element's own shadow is not
+        // captured into the blurred backdrop. Overlays apply their backdrop in
+        // EndFrame (full-screen for modal, own rect otherwise).
+        if (e.style.backdropBlur > 0.0f && !e.isOverlay) {
+            draw::BackdropBlur(rc, v.radius, e.style.backdropBlur, opacity);
+        }
+
+        // Foreground blur: paint the element's own content into an offscreen
+        // target, then composite it back through the blur kernel.
+        const bool contentBlur = e.style.blur > 0.0f &&
+            platform::Renderer::BeginElementBlur(rc.toCRect(), e.style.blur);
+
         if (v.shadow.blur > 0.0f && v.shadow.color.a > 0) {
             draw::Shadow(rc, v.radius, v.shadow.offsetY, v.shadow.color, v.shadow.blur, opacity);
         }
@@ -926,13 +999,16 @@ private:
             }
         }
 
-        for (auto& c : e.children) {
-            if (c.isOverlay) continue;
+        ForEachChildInOrder(e, [&](Element& c) {
+            if (c.isOverlay) return;
             PaintNode(c, clips ? childClip : parentClip, v.textColor, opacity);
-        }
+        });
 
         if (clips) {
             draw::PopClip();
+        }
+        if (contentBlur) {
+            platform::Renderer::EndElementBlur();
         }
     }
 };

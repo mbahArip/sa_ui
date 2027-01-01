@@ -71,10 +71,10 @@ private:
         return reinterpret_cast<IDirect3DDevice9*>(GetD3DDevice());
     }
 
-    // Supersampled text: fonts are created at 2x height and drawn through a
-    // shared ID3DXSprite scaled 0.5x with bilinear filtering. That downsamples
-    // the ClearType glyph atlas (effectively 2x2 SSAA) so D3DX text reads as
-    // smoothly as native textured CFont glyphs instead of showing 1px steps.
+    // Supersampled text: fonts are created at 2x height with a full mip chain
+    // and drawn through a shared ID3DXSprite scaled 0.5x. D3DXSprite enables
+    // mip filtering, so the 0.5x draw samples the box-filtered mip level
+    // instead of a single bilinear tap, giving clean 2x2 SSAA glyph coverage.
     static inline ID3DXSprite* m_textSprite = nullptr;
     static inline bool m_textSpriteUnavailable = false;
 
@@ -102,12 +102,12 @@ private:
         ID3DXFont* pFont = nullptr;
         const BOOL d3dItalic = italic ? TRUE : FALSE;
         HRESULT hr = D3DXCreateFontA(
-            dev, renderHeight, 0, weight, 1, d3dItalic, DEFAULT_CHARSET,
+            dev, renderHeight, 0, weight, 0, d3dItalic, DEFAULT_CHARSET,
             OUT_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
             faceName.c_str(), &pFont);
         if (FAILED(hr) || !pFont) {
             hr = D3DXCreateFontA(
-                dev, renderHeight, 0, weight, 1, d3dItalic, DEFAULT_CHARSET,
+                dev, renderHeight, 0, weight, 0, d3dItalic, DEFAULT_CHARSET,
                 OUT_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
                 faceName.c_str(), &pFont);
         }

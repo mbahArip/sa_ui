@@ -51,7 +51,7 @@ public:
             if (down && !f4Down) showPanel = !showPanel;
             f4Down = down;
         };
-        Events::drawHudEvent += [this] {
+        Events::drawFontsEvent += [this] {
             sa_ui::BeginFrame(showPanel);
             if (showPanel) {
                 core::div().size_full().p(60.0f).flex_row().items_start()

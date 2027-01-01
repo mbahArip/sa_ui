@@ -27,6 +27,26 @@ public:
         return texture;
     }
 
+    static void Unregister(const std::string& imageId) {
+        s_textures.erase(imageId);
+    }
+
+    // Registers a caller-created texture (e.g. a render-target mirror) whose
+    // lifetime is transferred to ImageManager. Replaces any prior texture.
+    static void RegisterOwned(const std::string& imageId, RwTexture* texture) {
+        auto it = s_textures.find(imageId);
+        if (it != s_textures.end()) {
+            if (it->second && it->second != texture) RwTextureDestroy(it->second);
+            if (texture) {
+                it->second = texture;
+            } else {
+                s_textures.erase(it);
+            }
+            return;
+        }
+        if (texture) s_textures.emplace(imageId, texture);
+    }
+
     static void Unload(const std::string& imageId) {
         auto it = s_textures.find(imageId);
         if (it == s_textures.end()) return;

@@ -14,7 +14,7 @@ namespace token = sa_ui::token;
 
 enum eDemoHookIds {
     HOOK_GAME_PROCESS = 0x5A020001,
-    HOOK_DRAW_HUD = 0x5A020002,
+    HOOK_DRAW_FONTS = 0x5A020002,
     HOOK_RW_INIT = 0x5A020003,
     HOOK_RW_SHUTDOWN = 0x5A020004,
 };
@@ -65,6 +65,7 @@ class SaUiDemoPlugin {
     bool m_popoverOpen = false;
     bool m_dropdownOpen = false;
     bool m_alertOpen = false;
+    bool m_dialogBlur = false;
 
     int m_page = 0;
     int m_year = 2026;
@@ -96,7 +97,7 @@ public:
             m_f5WasDown = f5Down;
         });
 
-        Events::drawHudEvent.AddAfterAtId(HOOK_DRAW_HUD, [this] {
+        Events::drawFontsEvent.AddAfterAtId(HOOK_DRAW_FONTS, [this] {
             // Live token overrides: every change applies to core and kit together.
             sa_ui::Theme effective = m_baseTheme;
             effective.radius = m_radiusOverride;
@@ -273,8 +274,10 @@ private:
                 .build());
             body.push_back(kit::Alert().variant(kit::AlertVariant::Warning).title("Heads up")
                 .description("Overlays support ESC / Circle and click-outside dismissal.").build());
+            body.push_back(kit::Checkbox(&m_dialogBlur, "Blur dialog backdrop").build());
 
             body.push_back(kit::Dialog(&m_dialogOpen, "Confirm Action").description("Apply the selected changes?")
+                .backdropBlur(m_dialogBlur ? 1.5f : 0.0f)
                 .content(kit::Muted("Dialogs are modal overlays with focus handling."))
                 .footer(kit::Button("Cancel").variant(kit::ButtonVariant::Outline).on_press([this]() { m_dialogOpen = false; }).build())
                 .footer(kit::Button("Confirm").variant(kit::ButtonVariant::Default).on_press([this]() {
@@ -389,7 +392,7 @@ private:
 public:
     ~SaUiDemoPlugin() {
         Events::gameProcessEvent.RemoveAfterById(HOOK_GAME_PROCESS);
-        Events::drawHudEvent.RemoveAfterById(HOOK_DRAW_HUD);
+        Events::drawFontsEvent.RemoveAfterById(HOOK_DRAW_FONTS);
         Events::initRwEvent.RemoveAfterById(HOOK_RW_INIT);
         Events::shutdownRwEvent.RemoveAfterById(HOOK_RW_SHUTDOWN);
     }
@@ -397,7 +400,7 @@ public:
 
 extern "C" __declspec(dllexport) void GtaMcpUnload() {
     Events::gameProcessEvent.RemoveAfterById(HOOK_GAME_PROCESS);
-    Events::drawHudEvent.RemoveAfterById(HOOK_DRAW_HUD);
+    Events::drawFontsEvent.RemoveAfterById(HOOK_DRAW_FONTS);
     Events::initRwEvent.RemoveAfterById(HOOK_RW_INIT);
     Events::shutdownRwEvent.RemoveAfterById(HOOK_RW_SHUTDOWN);
     sa_ui::Shutdown();

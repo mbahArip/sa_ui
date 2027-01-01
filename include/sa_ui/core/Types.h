@@ -133,6 +133,8 @@ struct Style {
     CRGBA borderColor{0, 0, 0, 0};
     float radius{0.0f};
     Shadow shadow{};
+    float backdropBlur{0.0f}; // frosted backdrop blur behind this element's rect (0 = off)
+    float blur{0.0f}; // blur this element's own rendered content (0 = off)
     float opacity{1.0f};
     Overflow overflow{Overflow::Visible};
     bool scrollY{false};

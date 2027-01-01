@@ -43,7 +43,7 @@ gamepad move focus identically:
   moves focus to the first focusable element of the new page.
 
 To open a trainer from the gamepad, edge-detect `platform::Input::padState.Select` in
-`drawHudEvent` next to `BeginFrame`. `padState` is refreshed from `CPad` by
+`drawFontsEvent` next to `BeginFrame`. `padState` is refreshed from `CPad` by
 `platform::Input::Update` on every frame, even while the UI is closed, so the cached state
 from the previous frame is enough for edge detection:
 
